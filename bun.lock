@@ -17,7 +17,7 @@
     },
     "apps/extension": {
       "name": "@d-op/extension",
-      "version": "2.0.1",
+      "version": "2.1.0",
       "dependencies": {
         "vite": "7.3.6",
         "wxt": "0.21.4",
@@ -28,7 +28,7 @@
     },
     "apps/web": {
       "name": "@d-op/web",
-      "version": "2.0.1",
+      "version": "2.1.0",
       "dependencies": {
         "@astrojs/cloudflare": "14.3.2",
         "@expo-google-fonts/ibm-plex-mono": "0.4.1",
@@ -50,7 +50,7 @@
     },
     "packages/shared": {
       "name": "@d-op/shared",
-      "version": "2.0.1",
+      "version": "2.1.0",
       "dependencies": {
         "zod": "^4",
       },
