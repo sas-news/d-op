@@ -32,7 +32,14 @@ Firefox 140+ のネイティブデータ収集同意は、`about:debugging` の�
 2. `about:addons` → d-OP → 「権限とデータ」で
    `websiteContent` / `personallyIdentifyingInfo` / `technicalAndInteraction` を手動で有効化する。
 
-本番の署名済みインストールでは、ネイティブ同意プロンプトを許可する経路を必ず確認すること。
+補足:
+
+- この症状は一時アドオンで起きやすいが、`extensions.dataCollectionPermissions.enabled` は
+  Firefox プロファイル全体の設定であり、一時アドオン限定の仕様ではない。他の拡張機能の
+  データ収集同意にも影響するため、テスト専用プロファイルで使うこと。
+- 製品のネイティブ同意経路を確認するときは、この設定を既定値に戻し、署名済みビルド
+  （または Developer Edition + 署名検証無効の XPI）で確認すること。
+- 通常インストールでも同じ「許可されませんでした」が出る場合は、リリースブロッカーとして扱う。
 
 ## 1. ダークモード（設定 → 外観）
 
