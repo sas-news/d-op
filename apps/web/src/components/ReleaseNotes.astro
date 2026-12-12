@@ -1,0 +1,127 @@
+---
+import releases from "../data/releases.json"
+import { SITE_VERSION } from "../site-version"
+
+const latest = releases.find((release) => release.version === SITE_VERSION) ?? releases[0]
+---
+
+{
+  latest !== undefined && (
+    <section
+      class="section release-section"
+      id="release"
+      aria-labelledby="release-title"
+      data-testid="release-notes"
+    >
+      <div class="section-heading">
+        <div>
+          <p class="section-eyebrow">Release notes</p>
+          <h2 id="release-title">バージョンアップ情報</h2>
+        </div>
+        <p class="release-meta">
+          <span class="release-version" data-testid="release-version">
+            v{latest.version}
+          </span>
+          <time datetime={latest.date}>{latest.date}</time>
+        </p>
+      </div>
+      <div class="release-card">
+        <h3>{latest.title}</h3>
+        <div class="release-groups">
+          {latest.sections.map((section) => (
+            <section class="release-group">
+              <h4>{section.heading}</h4>
+              <ul>
+                {section.items.map((item) => (
+                  <li>{item}</li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+        <a
+          class="button button-secondary release-link"
+          href={latest.url}
+          rel="noopener"
+          target="_blank"
+        >
+          GitHub Release を見る
+        </a>
+      </div>
+    </section>
+  )
+}
+
+<style>
+  .release-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    color: var(--color-subtle);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+
+  .release-version {
+    padding: 0.15rem 0.55rem;
+    border: 1px solid var(--color-accent);
+    border-radius: var(--radius-full);
+    color: var(--color-accent-bright);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }
+
+  .release-card {
+    padding: var(--space-5);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    background:
+      radial-gradient(40rem 18rem at 100% 0%, rgb(230 0 18 / 10%), transparent 60%),
+      var(--color-surface);
+  }
+
+  .release-card h3 {
+    font-size: var(--text-lg);
+  }
+
+  .release-groups {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-5);
+    margin-block: var(--space-5);
+  }
+
+  .release-group h4 {
+    margin: 0 0 var(--space-2);
+    color: var(--color-accent-bright);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .release-group ul {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding-inline-start: 1.1rem;
+    color: var(--color-muted);
+    font-size: var(--text-sm);
+  }
+
+  .release-group li::marker {
+    color: var(--color-accent-bright);
+  }
+
+  .release-link {
+    width: fit-content;
+  }
+
+  @media (max-width: 48rem) {
+    .release-groups {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

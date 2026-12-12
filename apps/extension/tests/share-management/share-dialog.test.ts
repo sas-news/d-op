@@ -271,6 +271,35 @@ describe("share-dialog", () => {
     await open
   })
 
+  it("タグ候補取得中はボタンと注記に進行表示を出す", async () => {
+    const local = playlist("p1", ["a"])
+    let resolveTags: ((value: ShareManageReply) => void) | undefined
+    const manage = manageStub({
+      suggestTags: vi.fn(
+        () =>
+          new Promise<ShareManageReply>((resolve) => {
+            resolveTags = resolve
+          }),
+      ),
+    })
+    const { dialog } = rig([local], [], manage)
+    const open = dialog.open("p1")
+    await vi.waitFor(() => expect(q(".share-tags-suggest")).not.toBeNull())
+    q<HTMLButtonElement>(".share-tags-suggest").click()
+    await vi.waitFor(() =>
+      expect(q<HTMLButtonElement>(".share-tags-suggest").textContent).toBe("取得中…"),
+    )
+    const busyButton = q<HTMLButtonElement>(".share-tags-suggest")
+    expect(busyButton.disabled).toBe(true)
+    expect(busyButton.getAttribute("aria-busy")).toBe("true")
+    expect(busyButton.className).toContain("is-busy")
+    expect(q(".share-tags-note").textContent).toBe("タグ候補を取得しています…")
+    resolveTags?.(reply("tags", { tags: ["2006年"], unmatched: [] }))
+    await vi.waitFor(() => expect(document.querySelector(".share-tag-chip")).not.toBeNull())
+    await closeModal()
+    await open
+  })
+
   it("pending records offer the resume-activation action", async () => {
     const local = playlist("p1", ["a"])
     const record = await linkedRecord(local, { state: "pending", revision: 1 })

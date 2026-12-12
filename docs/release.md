@@ -21,6 +21,19 @@ byte-identical archives. To compare a rebuilt artifact against a released
 one, compare the sorted `name → sha256` map (ZIP timestamps are already
 zero — byte equality is expected).
 
+## Release notes
+
+The landing page (「バージョンアップ情報」) and the GitHub release body share
+one canonical source: `apps/web/src/data/releases.json`.
+
+```sh
+bun run release:notes 2.1.0 > docs/releases/2.1.0.md
+gh release create v2.1.0 --notes-file docs/releases/2.1.0.md ...
+```
+
+Add the new version to `releases.json` before bumping the version; the unit
+test asserts the newest entry's version matches `SITE_VERSION`.
+
 ## Versioning and identity
 
 - `apps/extension/package.json` is the single version source; WXT injects it

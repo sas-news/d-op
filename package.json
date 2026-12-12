@@ -28,7 +28,8 @@
     "verify:artifacts": "node ./scripts/verify-artifacts.mjs",
     "verify:upgrade": "bun ./scripts/verify-upgrade.mjs",
     "verify:staging": "node ./scripts/verify-staging.mjs",
-    "verify:cutover": "node ./scripts/verify-cutover.mjs"
+    "verify:cutover": "node ./scripts/verify-cutover.mjs",
+    "release:notes": "node ./scripts/release-notes.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",

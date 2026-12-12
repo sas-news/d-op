@@ -310,16 +310,16 @@ export function tagsField(
   if (suggest === undefined) return field
   const wrap = doc.createElement("div")
   wrap.className = "share-tags-field"
-  wrap.append(
-    field,
-    actionButton(
-      doc,
-      "タグ候補を取得",
-      "btn-text share-tags-suggest",
-      suggest.onClick,
-      suggest.busy,
-    ),
+  const suggestButton = actionButton(
+    doc,
+    suggest.busy ? "取得中…" : "タグ候補を取得",
+    "btn-text share-tags-suggest",
+    suggest.onClick,
+    suggest.busy,
   )
+  suggestButton.setAttribute("aria-busy", String(suggest.busy))
+  if (suggest.busy) suggestButton.classList.add("is-busy")
+  wrap.append(field, suggestButton)
   if (suggest.candidates.length > 0) {
     const applied = new Set(suggest.applied)
     const chips = doc.createElement("div")

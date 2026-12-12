@@ -17,7 +17,9 @@ const { title, description } = Astro.props
     <meta name="viewport" content="width=device-width" />
     <meta name="description" content={description} />
     <meta name="theme-color" content="#0a0a0c" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/icons/icon16.png" type="image/png" sizes="16x16" />
+    <link rel="icon" href="/icons/icon32.png" type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/icons/icon128.png" />
     <title>{title}</title>
     {/* Page-scoped head entries (canonical, robots, OGP). Values placed in
         attributes/text by pages are escaped by Astro — no set:html here. */}
@@ -31,6 +33,7 @@ const { title, description } = Astro.props
         <span class="brand-copy"><span class="brand-name">d-OP</span><span class="brand-version">v{SITE_VERSION}</span></span>
       </a>
       <nav class="site-nav" aria-label="サイト内メニュー">
+        <a href="/#release">更新情報</a>
         <a href="/#gallery">できること</a>
         <a href="/#download">ダウンロード</a>
         <a href="/#support">サポート</a>

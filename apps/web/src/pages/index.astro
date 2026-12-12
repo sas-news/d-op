@@ -1,6 +1,7 @@
 ---
 import DevCards from "../components/DevCards.astro"
 import LandingGallery from "../components/LandingGallery.astro"
+import ReleaseNotes from "../components/ReleaseNotes.astro"
 import StoreCards from "../components/StoreCards.astro"
 import SupportCards from "../components/SupportCards.astro"
 import ShellLayout from "../layouts/ShellLayout.astro"
@@ -43,7 +44,6 @@ const xIntentUrl = xIntent.toString()
   <Fragment slot="head">
     <meta name="color-scheme" content="dark" />
     <link rel="canonical" href={SITE_URL} />
-    <link rel="apple-touch-icon" href="/assets/d-OP-icon.png" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="d-OP" />
     <meta property="og:title" content="d-OP | dアニメストアでOPだけ再生する拡張機能" />
@@ -79,6 +79,8 @@ const xIntentUrl = xIntent.toString()
       </div>
     </div>
   </section>
+
+  <ReleaseNotes />
 
   <section class="section" id="gallery" aria-labelledby="gallery-title">
     <div class="section-heading">

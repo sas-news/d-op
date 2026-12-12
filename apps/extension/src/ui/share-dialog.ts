@@ -194,7 +194,7 @@ export function createShareDialog(deps: ShareDialogDeps): ShareDialog {
     async function doSuggestTags(): Promise<void> {
       if (playlist === undefined || suggesting) return
       suggesting = true
-      suggestNote = ""
+      suggestNote = "タグ候補を取得しています…"
       suggestError = false
       render()
       try {

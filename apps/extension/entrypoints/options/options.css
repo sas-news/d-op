@@ -1069,6 +1069,36 @@ button:disabled {
   gap: var(--dop-space-2);
 }
 
+
+.share-tags-suggest.is-busy {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--dop-space-2);
+  color: var(--dop-text-secondary);
+}
+
+.share-tags-suggest.is-busy::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: share-tags-spin 700ms linear infinite;
+}
+
+@keyframes share-tags-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .share-tags-suggest.is-busy::before {
+    animation: none;
+    border-right-color: currentColor;
+    opacity: 0.5;
+  }
+}
+
 /* Candidate chips: text-labeled pill buttons, click-to-add one tag each.
    Already-applied chips render disabled via .added — no icon-only states. */
 .share-tag-chip {
