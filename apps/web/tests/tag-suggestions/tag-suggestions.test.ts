@@ -91,12 +91,14 @@ describe("POST /api/v1/tag-suggestions", () => {
     const data = TagSuggestionResponseSchema.parse(await dataOf(response))
     // しょぼカル FirstYear (2006) wins over AniList seasonYear (2005); TV Tokyo /
     // Dentsu are excluded by the isAnimationStudio flag.
+    // Single-work playlists also get the work title as a tag candidate.
     expect(data.tags).toEqual([
       "2006年",
       "アクション",
       "アートランド",
       "コメディ",
       "テレビ東京",
+      "家庭教師ヒットマンreborn!",
       "少年",
       "漫画原作",
       "週刊少年ジャンプ",
@@ -106,7 +108,18 @@ describe("POST /api/v1/tag-suggestions", () => {
       {
         title: "家庭教師ヒットマンREBORN!",
         matched: true,
-        tags: data.tags,
+        // perWork carries the axis tags; the title is a playlist-level
+        // single-work candidate in `tags`.
+        tags: [
+          "2006年",
+          "アクション",
+          "アートランド",
+          "コメディ",
+          "テレビ東京",
+          "少年",
+          "漫画原作",
+          "週刊少年ジャンプ",
+        ],
       },
     ])
     // One call per upstream + the manga serialization follow-up.
