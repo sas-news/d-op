@@ -150,9 +150,9 @@ test("tag suggestions: 候補 button posts {works} and merges api + local + type
     })
 
     // Candidates render as pick-one chips (api + local: kind "op" from the
-    // OP title, artists "LiSA"/"Aimer" from range.name parens) — the typed
-    // tag is NOT clobbered and nothing is auto-filled.
-    await expect(dialog.locator(".share-tag-chip")).toHaveCount(5, { timeout: 15_000 })
+    // OP title, the single-work title, artists "LiSA"/"Aimer" from range.name
+    // parens) — the typed tag is NOT clobbered and nothing is auto-filled.
+    await expect(dialog.locator(".share-tag-chip")).toHaveCount(6, { timeout: 15_000 })
     await expect(tagsInput).toHaveValue("マイタグ")
 
     // Picking a chip union-merges just that tag (folded + sorted).

@@ -508,7 +508,7 @@ test("player: ♪ add menu multi-add, custom range bar, markers, modal Escape, m
     await startInput.dispatchEvent("change")
     await endInput.fill("0:15")
     await endInput.dispatchEvent("change")
-    await page.locator("#d-op-custom-bar button", { hasText: "テスト" }).click()
+    await page.locator("#d-op-custom-bar button", { hasText: "試聴" }).click()
     await expect.poll(async () => page.evaluate("window.__fixture.jumps")).toContain(5)
     await page.screenshot({ path: evidence("player-custombar.png") })
     await page.locator("#d-op-custom-bar button", { hasText: "追加" }).click()
