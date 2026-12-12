@@ -235,11 +235,11 @@ describe("share-dialog", () => {
     await vi.waitFor(() => expect(q(".share-tags-candidates")).not.toBeNull())
     const chipLabels = (): (string | null)[] =>
       Array.from(document.querySelectorAll(".share-tag-chip")).map((chip) => chip.textContent)
-    expect(chipLabels()).toEqual(["+ 2006年", "+ 少年"])
+    expect(chipLabels()).toEqual(["+ 2006年", "+ work a", "+ 少年"])
     expect(q<HTMLInputElement>(".share-tags").value).toBe("マイタグ")
     expect(q(".share-tags-note").textContent).toBe("1作品が見つかりませんでした")
     // Picking a chip union-merges just that tag via the normal input path.
-    document.querySelectorAll<HTMLButtonElement>(".share-tag-chip")[1]?.click()
+    document.querySelectorAll<HTMLButtonElement>(".share-tag-chip")[2]?.click()
     await vi.waitFor(() => expect(q<HTMLInputElement>(".share-tags").value).toBe("マイタグ 少年"))
     // The picked chip now renders applied/disabled.
     await vi.waitFor(() =>

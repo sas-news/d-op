@@ -118,6 +118,7 @@ describe("suggestPlaylistTags", () => {
       "アートランド",
       "コメディ",
       "テレビ東京",
+      "家庭教師ヒットマンreborn!",
       "少年",
       "漫画原作",
       "週刊少年ジャンプ",
@@ -151,15 +152,15 @@ describe("suggestPlaylistTags", () => {
     expect(tags).toHaveLength(5)
   })
 
-  it("emits no series tag for a repeated identical work or disjoint titles", () => {
+  it("keeps the single-work title but emits no series tag for repeated identical or disjoint titles", () => {
     const reborn = meta({ title: "家庭教師ヒットマンREBORN!", broadcasters: ["テレビ東京"] })
-    expect(suggestPlaylistTags([reborn, reborn])).not.toContain(
-      "家庭教師ヒットマンREBORN!".toLowerCase(),
-    )
+    // Repeated identical works are still one work → title tag, no series tag.
+    expect(suggestPlaylistTags([reborn, reborn])).toContain("家庭教師ヒットマンreborn!")
     const disjoint = suggestPlaylistTags([
       meta({ title: "AAAA", broadcasters: ["テレビ東京"] }),
       meta({ title: "BBBB", broadcasters: ["テレビ東京"] }),
     ])
+    // Multiple distinct works → no single title tag.
     expect(disjoint).toEqual(["テレビ東京"])
   })
 
@@ -206,8 +207,8 @@ describe("suggestPlaylistTags", () => {
         genres: ["Action", "Comedy", "Drama", "Fantasy", "Horror", "Music"],
       }),
     ])
-    // 1 demographic + 2 broadcasters + 1 year + 1 studio + 1 source + 1 magazine
-    // = 7 high-priority tags; genres fill the remaining 3 slots.
+    // 1 demographic + 2 broadcasters + 1 year + 1 title + 1 studio + 1 source
+    // + 1 magazine = 8 high-priority tags; genres fill the remaining 2 slots.
     expect(tags).toHaveLength(10)
     expect(tags).toContain("少年")
     expect(tags).toContain("テレビ東京")
@@ -227,13 +228,13 @@ describe("suggestPlaylistTags", () => {
         "音楽",
       ].includes(t),
     )
-    expect(genres).toHaveLength(3)
+    expect(genres).toHaveLength(2)
   })
 
   it("keeps tags inside the canonical 24-char budget", () => {
     const tags = suggestPlaylistTags([
       meta({
-        title: "w",
+        title: "x".repeat(25),
         studios: [`A Very Long Studio Name That Exceeds The Limit ${"x".repeat(40)}`],
       }),
     ])

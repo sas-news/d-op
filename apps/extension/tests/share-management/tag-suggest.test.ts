@@ -81,11 +81,18 @@ describe("tag-suggest/suggestLocalTags", () => {
     expect(tags).toEqual(["op", "LiSA", "Aimer"])
   })
 
-  it("drops artist candidates longer than SHARE_TAG_MAX", () => {
+  it("adds a single-work title but drops artist candidates longer than SHARE_TAG_MAX", () => {
     const tags = suggestLocalTags(
-      playlistWith("リスト", [{ title: "A", rangeName: `OP (${"x".repeat(25)})` }]),
+      playlistWith("リスト", [{ title: "作品A", rangeName: `OP (${"x".repeat(25)})` }]),
     )
-    expect(tags).toEqual([])
+    expect(tags).toEqual(["作品A"])
+  })
+
+  it("does not add a title tag for multi-work playlists or over-long titles", () => {
+    expect(
+      suggestLocalTags(playlistWith("リスト", [{ title: "作品A" }, { title: "作品B" }])),
+    ).toEqual([])
+    expect(suggestLocalTags(playlistWith("リスト", [{ title: "x".repeat(25) }]))).toEqual([])
   })
 })
 

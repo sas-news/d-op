@@ -52,7 +52,7 @@ function extractArtist(rangeName: string): string | undefined {
   return artist
 }
 
-/** Kind tag first, then deduped artist tags in playlist order. */
+/** Kind tag first, then a single-work title, then deduped artist tags. */
 export function suggestLocalTags(playlist: SuggestablePlaylist): string[] {
   const tags: string[] = []
   const seen = new Set<string>()
@@ -62,8 +62,24 @@ export function suggestLocalTags(playlist: SuggestablePlaylist): string[] {
     seen.add(key)
     tags.push(tag)
   }
+
   const kind = inferKindTag(playlist.name)
   if (kind !== undefined) push(kind)
+
+  // A single-work playlist gets the work title itself as a candidate (the
+  // shared taxonomy has no other title axis for one work). Multi-work
+  // playlists rely on the server-side series extraction instead.
+  const titles = new Set<string>()
+  for (const item of playlist.items) {
+    if (item.range === null) continue
+    const title = item.title.normalize("NFC").trim()
+    if (title.length > 0) titles.add(title)
+  }
+  if (titles.size === 1) {
+    const title = [...titles][0]
+    if (title !== undefined && title.length <= SHARE_TAG_MAX) push(title)
+  }
+
   for (const item of playlist.items) {
     const name = item.range?.name
     if (name === undefined) continue

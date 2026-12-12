@@ -387,11 +387,14 @@ export function suggestPlaylistTags(works: readonly WorkTagMeta[]): string[] {
   const axes = matched.map(workAxes)
   const axisValues = (key: keyof WorkAxes): string[] =>
     sortCanonicalTags(intersectAll(axes.map((work) => work[key])))
+  const uniqueTitles = new Set(matched.map((work) => work.title.normalize("NFC").trim()))
+  const singleTitle = uniqueTitles.size === 1 ? [...uniqueTitles][0] : undefined
   const series = commonSeriesName(matched.map((work) => work.title))
   const picked = [
     ...axisValues("demographics"),
     ...axisValues("broadcasters"),
     ...axisValues("year"),
+    ...(singleTitle === undefined ? [] : [singleTitle]),
     ...(series === null ? [] : [series]),
     ...axisValues("studios"),
     ...axisValues("source"),
