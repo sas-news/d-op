@@ -13,7 +13,7 @@ const latest = releases.find((release) => release.version === SITE_VERSION) ?? r
       aria-labelledby="release-title"
       data-testid="release-notes"
     >
-      <div class="section-heading">
+      <div class="release-head">
         <div>
           <p class="section-eyebrow">Release notes</p>
           <h2 id="release-title">バージョンアップ情報</h2>
@@ -26,7 +26,17 @@ const latest = releases.find((release) => release.version === SITE_VERSION) ?? r
         </p>
       </div>
       <div class="release-card">
-        <h3>{latest.title}</h3>
+        <div class="release-title-row">
+          <h3>{latest.title}</h3>
+          <a
+            class="release-link"
+            href={latest.url}
+            rel="noopener"
+            target="_blank"
+          >
+            GitHub Release
+          </a>
+        </div>
         <div class="release-groups">
           {latest.sections.map((section) => (
             <section class="release-group">
@@ -39,20 +49,24 @@ const latest = releases.find((release) => release.version === SITE_VERSION) ?? r
             </section>
           ))}
         </div>
-        <a
-          class="button button-secondary release-link"
-          href={latest.url}
-          rel="noopener"
-          target="_blank"
-        >
-          GitHub Release を見る
-        </a>
       </div>
     </section>
   )
 }
 
 <style>
+  .release-section {
+    padding-block: var(--space-6);
+  }
+
+  .release-head {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-bottom: var(--space-3);
+  }
+
   .release-meta {
     display: flex;
     flex-wrap: wrap;
@@ -65,61 +79,82 @@ const latest = releases.find((release) => release.version === SITE_VERSION) ?? r
   }
 
   .release-version {
-    padding: 0.15rem 0.55rem;
+    padding: 0.1rem 0.45rem;
     border: 1px solid var(--color-accent);
     border-radius: var(--radius-full);
     color: var(--color-accent-bright);
     font-weight: 700;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.05em;
   }
 
   .release-card {
-    padding: var(--space-5);
+    padding: var(--space-4);
     border: 1px solid var(--color-line);
-    border-radius: var(--radius-lg);
+    border-radius: var(--radius-md);
     background:
-      radial-gradient(40rem 18rem at 100% 0%, rgb(230 0 18 / 10%), transparent 60%),
+      radial-gradient(40rem 14rem at 100% 0%, rgb(230 0 18 / 8%), transparent 60%),
       var(--color-surface);
   }
 
-  .release-card h3 {
-    font-size: var(--text-lg);
+  .release-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+
+  .release-title-row h3 {
+    font-size: var(--text-base);
+  }
+
+  .release-link {
+    flex-shrink: 0;
+    color: var(--color-accent-bright);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .release-link:hover {
+    text-decoration: underline;
   }
 
   .release-groups {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-5);
-    margin-block: var(--space-5);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3) var(--space-6);
+    margin-top: var(--space-3);
   }
 
   .release-group h4 {
-    margin: 0 0 var(--space-2);
+    margin: 0 0 var(--space-1);
     color: var(--color-accent-bright);
     font-family: var(--font-mono);
     font-size: var(--text-xs);
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
+    letter-spacing: 0.12em;
   }
 
   .release-group ul {
     display: grid;
-    gap: var(--space-2);
+    gap: 0.15rem;
     margin: 0;
-    padding-inline-start: 1.1rem;
+    padding-inline-start: 1rem;
     color: var(--color-muted);
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
+    line-height: 1.5;
   }
 
   .release-group li::marker {
     color: var(--color-accent-bright);
   }
 
-  .release-link {
-    width: fit-content;
-  }
-
   @media (max-width: 48rem) {
+    .release-head,
+    .release-title-row {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+
     .release-groups {
       grid-template-columns: 1fr;
     }
