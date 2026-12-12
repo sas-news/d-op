@@ -4,7 +4,7 @@
 // img-src 'self' forbids that, so the same image ships locally.
 ---
 
-<div class="card-grid">
+<div class="card-grid dev-grid">
   <a class="dev-card" href="https://x.com/i/user/1666355162167021568" rel="noopener" target="_blank" data-testid="dev-x-link">
     <img class="dev-card-avatar" src="/assets/x-avatar.jpg" alt="" width="56" height="56" loading="lazy" decoding="async" />
     <span class="dev-card-body">
@@ -36,6 +36,10 @@
 </div>
 
 <style>
+  .dev-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .dev-card {
     display: flex;
     align-items: center;
@@ -120,5 +124,11 @@
   .dev-card:hover .dev-card-arrow {
     color: var(--color-success);
     transform: translateX(0.125rem);
+  }
+
+  @media (max-width: 48rem) {
+    .dev-grid {
+      grid-template-columns: 1fr;
+    }
   }
 </style>
