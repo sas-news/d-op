@@ -18,6 +18,8 @@
 
     const setOpen = (open) => {
       toggle.setAttribute("aria-expanded", String(open))
+      toggle.setAttribute("aria-label", open ? "メニューを閉じる" : "メニュー")
+      toggle.classList.toggle("is-open", open)
       nav.classList.toggle("is-open", open)
     }
 
