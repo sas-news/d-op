@@ -510,9 +510,10 @@ test("script-like metadata renders as inert escaped text", async ({ page }) => {
   await expect(page.locator("[data-testid='share-item']")).toContainText(
     "<script>alert(1)</script>",
   )
-  // Only the same-origin enhancement script may exist — never author markup.
-  await expect(page.locator("script")).toHaveCount(1)
-  await expect(page.locator("script")).toHaveAttribute("src", "/share-page.js")
+  // Only the same-origin enhancement scripts may exist — never author markup.
+  await expect(page.locator("script")).toHaveCount(2)
+  await expect(page.locator("script[src='/nav.js']")).toHaveCount(1)
+  await expect(page.locator("script[src='/share-page.js']")).toHaveCount(1)
   expect(dialogs).toEqual([])
   expect(pageErrors).toEqual([])
 })
