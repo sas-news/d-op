@@ -20,6 +20,7 @@ const { title, description } = Astro.props
     <link rel="icon" href="/icons/icon16.png" type="image/png" sizes="16x16" />
     <link rel="icon" href="/icons/icon32.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="/icons/icon128.png" />
+    <script is:inline src="/nav.js"></script>
     <title>{title}</title>
     {/* Page-scoped head entries (canonical, robots, OGP). Values placed in
         attributes/text by pages are escaped by Astro — no set:html here. */}
@@ -32,9 +33,17 @@ const { title, description } = Astro.props
         <img class="brand-icon" src="/assets/d-OP-icon.png" width="40" height="40" alt="" />
         <span class="brand-copy"><span class="brand-name">d-OP</span><span class="brand-version">v{SITE_VERSION}</span></span>
       </a>
-      <nav class="site-nav" aria-label="サイト内メニュー">
-        <a href="/#release">更新情報</a>
+      <button
+        class="nav-toggle"
+        type="button"
+        aria-expanded="false"
+        aria-controls="site-nav"
+      >
+        メニュー
+      </button>
+      <nav class="site-nav" id="site-nav" aria-label="サイト内メニュー">
         <a href="/#gallery">できること</a>
+        <a href="/#release">更新情報</a>
         <a href="/#download">ダウンロード</a>
         <a href="/#support">サポート</a>
         <a href="/explore">Explore</a>
@@ -61,3 +70,85 @@ const { title, description } = Astro.props
     </footer>
   </body>
 </html>
+
+
+<style>
+  .nav-toggle {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    padding: var(--space-2) var(--space-4);
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--color-ink);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 700;
+  }
+
+  .nav-toggle:hover {
+    border-color: var(--color-accent);
+    color: var(--color-accent-bright);
+  }
+
+  .nav-toggle:focus-visible {
+    outline: 0.15rem solid var(--color-focus);
+    outline-offset: 0.2rem;
+  }
+
+  @media (max-width: 48rem) {
+    html[data-menu-ready] .site-header {
+      flex-direction: row;
+      align-items: center;
+      flex-wrap: nowrap;
+    }
+
+    html[data-menu-ready] .nav-toggle {
+      display: inline-flex;
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+
+    html[data-menu-ready] .site-nav {
+      display: none;
+    }
+
+    html[data-menu-ready] .site-nav.is-open {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0 var(--space-3);
+      position: absolute;
+      top: calc(100% + var(--space-2));
+      right: var(--space-4);
+      z-index: 6;
+      width: min(18rem, calc(100vw - var(--space-4) * 2));
+      padding: var(--space-3);
+      border: 1px solid var(--color-line-strong);
+      border-radius: var(--radius-md);
+      background: var(--color-surface);
+      box-shadow: var(--shadow-soft);
+    }
+
+    html[data-menu-ready] .site-nav.is-open a {
+      min-height: 2.75rem;
+      padding-inline: var(--space-3);
+      border-radius: var(--radius-sm);
+    }
+
+    html[data-menu-ready] .site-nav.is-open a:hover {
+      background: var(--color-surface-raised);
+    }
+
+    html[data-menu-ready] .site-nav.is-open a[href="/explore"] {
+      border-inline-start: none;
+      padding-inline-start: var(--space-3);
+    }
+
+    html[data-menu-ready] .site-nav.is-open a[href^="/"]:not([href^="/#"])::after {
+      margin-inline-start: auto;
+    }
+  }
+</style>

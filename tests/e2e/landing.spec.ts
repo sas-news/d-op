@@ -64,6 +64,34 @@ test("landing exposes official store, support and developer links", async ({ pag
   )
 })
 
+test("mobile header uses a two-column menu and keeps the hero art hidden", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const response = await page.goto(`${WEB_ORIGIN}/`)
+  expect(response?.ok()).toBe(true)
+
+  const toggle = page.locator(".nav-toggle")
+  const nav = page.locator("#site-nav")
+  await expect(toggle).toBeVisible()
+  await expect(nav).toBeHidden()
+  await expect(page.locator(".hero-art")).toBeHidden()
+
+  await expect(toggle).toHaveAttribute("aria-expanded", "false")
+  await toggle.click()
+  await expect(toggle).toHaveAttribute("aria-expanded", "true")
+  await expect(nav).toBeVisible()
+  await expect(nav.locator("a")).toHaveText([
+    "できること",
+    "更新情報",
+    "ダウンロード",
+    "サポート",
+    "Explore",
+    "プライバシー",
+  ])
+  await page.keyboard.press("Escape")
+  await expect(toggle).toHaveAttribute("aria-expanded", "false")
+  await expect(nav).toBeHidden()
+})
+
 test("root/privacy/explore/share navigation resolves on header and footer", async ({
   page,
   request,
