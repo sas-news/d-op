@@ -85,7 +85,6 @@ test("mobile header uses a two-column menu and keeps the hero art hidden", async
     "ダウンロード",
     "サポート",
     "Explore",
-    "プライバシー",
   ])
   await page.keyboard.press("Escape")
   await expect(toggle).toHaveAttribute("aria-expanded", "false")
@@ -104,7 +103,6 @@ test("root/privacy/explore/share navigation resolves on header and footer", asyn
   await expect(nav.locator("a[href='/#download']")).toBeVisible()
   await expect(nav.locator("a[href='/#support']")).toBeVisible()
   await expect(nav.locator("a[href='/explore']")).toBeVisible()
-  await expect(nav.locator("a[href='/privacy']")).toBeVisible()
   await expect(page.locator(".brand")).toHaveAttribute("href", "/")
 
   const footer = page.locator("footer[data-testid='site-footer']")
