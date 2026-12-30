@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest"
-import { createStorePage, fetchChapterDocument, type StorePageDeps } from "../../src/ui/store-page"
+import {
+  createStorePage,
+  fetchPartChapters,
+  partInfoUrl,
+  type StorePageDeps,
+} from "../../src/ui/store-page"
 
 const WORK_HTML = `
   <h1>My Work</h1>
@@ -180,37 +185,59 @@ describe("ui/store-page (content-store.js parity)", () => {
   })
 })
 
-describe("ui/store-page fetchChapterDocument", () => {
-  it("regexes the embedded chapters array + duration", async () => {
-    const html = `<html>window.vc={"chapters":[{"start":0,"end":90000,"type":"none"}],"duration":1420000}</html>`
-    const result = await fetchChapterDocument({
-      url: "https://example",
-      fetchImpl: async () => new Response(html, { status: 200 }),
-    })
-    expect(result?.chapters).toEqual([{ start: 0, end: 90_000, type: "none" }])
-    expect(result?.durationMs).toBe(1_420_000)
+describe("ui/store-page fetchPartChapters", () => {
+  const json =
+    (body: unknown, status = 200) =>
+    async () =>
+      new Response(JSON.stringify(body), { status })
+
+  it("builds the player API url for the page origin", () => {
+    expect(partInfoUrl("https://animestore.docomo.ne.jp", "26461002")).toBe(
+      "https://animestore.docomo.ne.jp/animestore/rest/WS010105?viewType=5&partId=26461002",
+    )
   })
 
-  it("returns null on http error / missing chapters / malformed json", async () => {
-    expect(
-      await fetchChapterDocument({
-        url: "x",
-        fetchImpl: async () => new Response("", { status: 500 }),
+  it("reads chapters + length from the live response shape and drops everything else", async () => {
+    const chapters = [
+      { start: 0, end: 66_000, type: "avant" },
+      { start: 66_000, end: 155_000, type: "none", showInterface: true },
+      { start: 155_000, end: 1_352_000, type: "mainStory" },
+      { start: 1_352_000, end: 1_447_000, type: "none", showInterface: true },
+    ]
+    const result = await fetchPartChapters({
+      url: "x",
+      fetchImpl: json({
+        resultCd: "00",
+        data: { partMeasureSecond: 1447, chapters, oneTimeKey: "never-returned" },
       }),
-    ).toBeNull()
-    expect(
-      await fetchChapterDocument({
-        url: "x",
-        fetchImpl: async () => new Response("<html>none</html>", { status: 200 }),
-      }),
-    ).toBeNull()
-    expect(
-      await fetchChapterDocument({
-        url: "x",
-        fetchImpl: async () => {
-          throw new Error("network")
-        },
-      }),
-    ).toBeNull()
+    })
+    expect(result).toEqual({
+      durationMs: 1_447_000,
+      chapters: chapters.map(({ start, end, type }) => ({ start, end, type })),
+    })
+  })
+
+  it("falls back to the last chapter end when the length is missing", async () => {
+    const result = await fetchPartChapters({
+      url: "x",
+      fetchImpl: json({ resultCd: "00", data: { chapters: [{ start: 0, end: 1_421_000 }] } }),
+    })
+    expect(result?.durationMs).toBe(1_421_000)
+  })
+
+  it("returns null when logged out, on http error, missing chapters, non-JSON or network failure", async () => {
+    const impls: (typeof fetch)[] = [
+      json({ resultCd: "86", error: { code: "86" } }),
+      json({}, 500),
+      json({ resultCd: "00", data: {} }),
+      json(null),
+      async () => new Response("<html></html>", { status: 200 }),
+      async () => {
+        throw new Error("network")
+      },
+    ]
+    for (const fetchImpl of impls) {
+      expect(await fetchPartChapters({ url: "x", fetchImpl })).toBeNull()
+    }
   })
 })

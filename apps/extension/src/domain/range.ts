@@ -32,6 +32,7 @@ export function guessRangeName(input: GuessRangeNameInput): string {
   if (input.total === 1) {
     if (opEdDuration && nearStart) return "OP"
     if (introDuration && veryStart) return "イントロ"
+    if (opEdDuration && nearEnd) return "ED"
     return "パート1"
   }
   if (input.total === 2) {

@@ -1,8 +1,7 @@
 import { defineContentScript } from "wxt/utils/define-content-script"
 import "../src/ui/store.css"
-import { PLAYBACK_URL_PATH } from "../../../packages/shared/src/limits"
 import { STORE_DEBOUNCE_MS } from "../src/player/constants"
-import { createStorePage, fetchChapterDocument } from "../src/ui/store-page"
+import { createStorePage, fetchPartChapters, partInfoUrl } from "../src/ui/store-page"
 
 export default defineContentScript({
   matches: [
@@ -23,11 +22,9 @@ export default defineContentScript({
     const page = createStorePage(document, {
       origin: () => window.location.origin,
       // v2 uses location.origin (not the hardcoded docomo host) so both
-      // supported origins resolve their own player document.
+      // supported origins resolve their own player API.
       fetchChapters: (partId) =>
-        fetchChapterDocument({
-          url: `${window.location.origin}${PLAYBACK_URL_PATH}?partId=${encodeURIComponent(partId)}`,
-        }),
+        fetchPartChapters({ url: partInfoUrl(window.location.origin, partId) }),
       requestPlayer: (url) => browser.runtime.sendMessage({ kind: "REQUEST_PLAYER", url }),
       schedule: (callback, ms) => window.setTimeout(callback, ms),
       cancelTimer: (timer) => window.clearTimeout(timer as number),

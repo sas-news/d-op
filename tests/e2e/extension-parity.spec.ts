@@ -148,6 +148,20 @@ const PLAYER_FIXTURE_HTML = `<!doctype html>
 </body></html>
 `
 
+// Live WS010105 shape (trimmed): the work page reads chapters from this JSON,
+// because the real sc_d_pc document carries none.
+const PART_INFO_FIXTURE = {
+  resultCd: "00",
+  data: {
+    partMeasureSecond: 200,
+    chapters: [
+      { start: 0, end: 90_000, type: "none", showInterface: true },
+      { start: 90_000, end: 110_000, type: "mainStory" },
+      { start: 110_000, end: 200_000, type: "none", showInterface: true },
+    ],
+  },
+}
+
 const WORK_FIXTURE_HTML = `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><title>fixture work</title></head>
 <body>
@@ -199,9 +213,6 @@ async function launchExtension(testInfo: TestInfo): Promise<Launched> {
     // Extension-created player tabs abort their navigation (see above);
     // page.goto() navigations still get the fixture.
     if (abortPlayerNav && route.request().isNavigationRequest()) return route.abort()
-    // Work-page chapter fetch uses fetch(); navigations use 'document'. The
-    // fallback test fails only the fetch half.
-    if (failChapterFetch && route.request().resourceType() === "fetch") return route.abort()
     return route.fulfill({
       contentType: "text/html; charset=utf-8",
       body: PLAYER_FIXTURE_HTML,
@@ -209,6 +220,9 @@ async function launchExtension(testInfo: TestInfo): Promise<Launched> {
   })
   await context.route(/animestore\.docomo\.ne\.jp\/animestore\/(?!sc_d_pc)/, (route) =>
     route.fulfill({ contentType: "text/html; charset=utf-8", body: WORK_FIXTURE_HTML }),
+  )
+  await context.route(/animestore\.docomo\.ne\.jp\/animestore\/rest\/WS010105/, (route) =>
+    failChapterFetch ? route.abort() : route.fulfill({ json: PART_INFO_FIXTURE }),
   )
   const worker =
     context.serviceWorkers()[0] ??

@@ -1,7 +1,7 @@
 // Work/episode-list page decorator — ports content-store.js (legacy lines
-// 1-203). Adds an 'OP/ED' button to each .itemModule; click fetches the
-// player document, parses embedded chapter JSON (same regex contract —
-// "chapters":[...] and "duration":N), and shows a range menu of type==='none'
+// 1-203). Adds an 'OP/ED' button to each .itemModule; click fetches that
+// one episode's chapters from the player API (WS010105, the JSON the native
+// player loads itself) and shows a range menu of type==='none'
 // chapters named by guessRangeName. When the fetch fails or yields no
 // chapters, the menu falls back to opening the player at dopRangeIndex=0 —
 // the player page then applies its own chapter flow (first-range fallback).
@@ -29,7 +29,7 @@ export type ChapterFetchResult = {
 } | null
 
 export type StorePageDeps = {
-  /** Fetch + parse the player document for this partId (isolated fetch). */
+  /** Fetch this partId's chapters from the player API (isolated fetch). */
   readonly fetchChapters: (partId: string) => Promise<ChapterFetchResult>
   /** Send the validated REQUEST_PLAYER message (background window manager). */
   readonly requestPlayer: (url: string) => Promise<unknown>
@@ -332,13 +332,23 @@ export function createStorePage(doc: Document, deps: StorePageDeps): StorePage {
   }
 }
 
-/**
- * Legacy chapter fetch: GET the player document and regex out the embedded
- * `"chapters":[…]` array + `"duration":N` (content-store.js:21-40). The regex
- * contract is deliberately unchanged — if d-Anime alters the markup the
- * caller falls back to the first-range open.
- */
-export async function fetchChapterDocument(options: {
+/** d-Anime player API path — the JSON the native player itself loads. The
+ *  sc_d_pc document carries no chapter data; this response does. */
+const PART_INFO_PATH = "/animestore/rest/WS010105"
+
+export function partInfoUrl(origin: string, partId: string): string {
+  return `${origin}${PART_INFO_PATH}?viewType=5&partId=${encodeURIComponent(partId)}`
+}
+
+/** Fetch one episode's chapters from the player API. Requires the user's own
+ *  d-Anime session; any failure (logged out, not viewable, shape change)
+ *  returns null so the caller falls back to opening the player directly.
+ *
+ *  The server records a viewing-history entry for every call, exactly as
+ *  opening the player does — call it ONLY for an episode the user clicked,
+ *  never to prefetch a list. The response also carries playback keys: read
+ *  the chapter fields and drop the rest, never log or store the payload. */
+export async function fetchPartChapters(options: {
   readonly url: string
   readonly fetchImpl?: typeof fetch
 }): Promise<ChapterFetchResult> {
@@ -346,13 +356,14 @@ export async function fetchChapterDocument(options: {
     const fetchImpl = options.fetchImpl ?? fetch
     const response = await fetchImpl(options.url, { credentials: "same-origin" })
     if (!response.ok) return null
-    const text = await response.text()
-    const chapterMatch = text.match(/"chapters"\s*:\s*(\[[^\]]*\])/)
-    if (chapterMatch === null || chapterMatch[1] === undefined) return null
-    const parsed: unknown = JSON.parse(chapterMatch[1])
-    if (!Array.isArray(parsed)) return null
+    const body = (await response.json()) as {
+      readonly resultCd?: unknown
+      readonly data?: { readonly chapters?: unknown; readonly partMeasureSecond?: unknown } | null
+    } | null
+    const data = body?.data
+    if (body?.resultCd !== "00" || !Array.isArray(data?.chapters)) return null
     const chapters: StoreChapter[] = []
-    for (const entry of parsed) {
+    for (const entry of data.chapters as readonly unknown[]) {
       if (typeof entry !== "object" || entry === null) continue
       const record = entry as Record<string, unknown>
       if (typeof record["start"] !== "number" || typeof record["end"] !== "number") continue
@@ -362,10 +373,14 @@ export async function fetchChapterDocument(options: {
         type: typeof record["type"] === "string" ? record["type"] : undefined,
       })
     }
-    const durationMatch = text.match(/"duration"\s*:\s*(\d+)/)
+    // Chapters cover the whole episode, so the last end stands in for a
+    // missing length — ED naming needs a duration.
+    const seconds = Number(data.partMeasureSecond)
     const durationMs =
-      durationMatch?.[1] !== undefined ? Number.parseInt(durationMatch[1], 10) : null
-    return { chapters, durationMs: Number.isSafeInteger(durationMs) ? durationMs : null }
+      Number.isFinite(seconds) && seconds > 0
+        ? seconds * 1000
+        : chapters.reduce((max, chapter) => Math.max(max, chapter.end), 0)
+    return { chapters, durationMs: durationMs > 0 ? durationMs : null }
   } catch {
     return null
   }

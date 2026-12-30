@@ -68,8 +68,15 @@ cookie without blocking; stop paths restore the cookie + unblock.
   session-flagged.
 - Store fetch path (`content-store.js:21-40`): `GET sc_d_pc?partId=` with
   `credentials:same-origin`, regex for `"chapters"` + `"duration"`, null on
-  any failure. [DEFECT] regex cannot handle nested JSON; fallback plays
-  range 0. Task 8 replaces with a bounded explicit parser.
+  any failure. [DEFECT] the live `sc_d_pc` document carries no chapter data,
+  so this path always fell back to range 0. Replaced by the player API below.
+- [OBSERVED, live 2026-12-30] The native player loads
+  `GET /animestore/rest/WS010105?viewType=5&partId=` (session cookies, JSON).
+  `resultCd:"00"` → `data.chapters[]` (`start`/`end` ms, `type`) and
+  `data.partMeasureSecond`; `resultCd:"86"` when logged out. The call alone
+  adds the episode to the account's viewing history, and the response holds
+  playback keys. `fetchPartChapters` therefore runs only for a clicked
+  episode, never as a list prefetch, and keeps only the chapter fields.
 
 ## 5. DOM touchpoints (all [UNVERIFIED] live)
 

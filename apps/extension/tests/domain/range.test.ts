@@ -36,6 +36,17 @@ describe("range domain", () => {
     for (const candidate of candidates) expect(parseRange(candidate).kind).toBe("invalid-range")
   })
 
+  it("labels a lone range near the end as ED", () => {
+    expect(
+      guessRangeName({
+        range: { start: 1_365_000, end: 1_447_000 },
+        index: 0,
+        total: 1,
+        durationMs: 1_447_000,
+      }),
+    ).toBe("ED")
+  })
+
   it("retains the observed legacy heuristic labels", () => {
     // Given: near-start, near-end, and fallback chapter geometry in milliseconds.
     // When: labels are inferred. Then: the legacy thresholds remain stable.
