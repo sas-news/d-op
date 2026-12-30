@@ -189,6 +189,23 @@ describe("player orchestrator", () => {
     expect(orchestrator.mode()).toBe("playlist")
   })
 
+  it("repeats a seek the player dropped, then starts", async () => {
+    const h = makeHarness({ url: `${DANIME}?partId=p1&dopRangeIndex=0` })
+    const orchestrator = createPlayerOrchestrator(h.deps)
+    await orchestrator.handleChapters(CHAPTERS)
+    await settle()
+    const seeks = () => h.commands.filter((command) => command.type === "SEEK").length
+    expect(seeks()).toBe(1)
+    h.flushTimers() // still at 0: the player ignored it
+    expect(seeks()).toBe(2)
+    expect(h.commands.map((c) => c.type)).not.toContain("PLAY")
+    h.video.currentTime = 10
+    h.video.fire("seeked")
+    h.flushTimers()
+    expect(seeks()).toBe(2)
+    expect(h.commands.filter((command) => command.type === "PLAY")).toHaveLength(1)
+  })
+
   it("waits for slow metadata instead of playing from the wrong position", async () => {
     const h = makeHarness({
       url: `${DANIME}?partId=p1&dopRangeIndex=0`,

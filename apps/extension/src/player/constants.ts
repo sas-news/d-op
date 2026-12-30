@@ -20,10 +20,10 @@ export const STARTUP_LOCK_ITEM_MS = 800
 export const STARTUP_LOCK_PLAYBACK_MS = 8000
 /** Minimum gap between two enforce actions — DOP_ENFORCE_MIN_GAP_MS (common.js:21). */
 export const ENFORCE_MIN_GAP_MS = 200
-/** How long one seek may take before playback starts anyway. */
-export const SEEK_READY_DEADLINE_MS = 3000
-/** seekToStartWhenReady seek attempts — legacy `retries < 3` (content.js:196). */
-export const SEEK_READY_MAX_ATTEMPTS = 3
+/** Start playback anyway when seeking keeps failing for this long. */
+export const SEEK_READY_DEADLINE_MS = 10_000
+/** Interval between checks that a seek has landed. */
+export const SEEK_RETRY_MS = 1000
 /** seeked acceptance window |currentTime - target| — legacy `< 0.5` s (content.js:192). */
 export const SEEK_ACCEPT_TOLERANCE_MS = 500
 /** Prev-button double-click window — DOP_DOUBLE_CLICK_WINDOW_MS (common.js:24). */

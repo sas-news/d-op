@@ -111,7 +111,7 @@ const PLAYER_FIXTURE_HTML = `<!doctype html>
   dv.setUint32(40, samples * 2, true)
   const blobUrl = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }))
   document.getElementById("video").src = blobUrl
-  window.__fixture = { jumps: [], videoUrl: blobUrl }
+  window.__fixture = { jumps: [], loads: [], videoUrl: blobUrl }
   // Dynamic #video lookup: a replaced element still receives seeks.
   const target = () => document.getElementById("video")
   window.vc = {
@@ -126,7 +126,16 @@ const PLAYER_FIXTURE_HTML = `<!doctype html>
       window.__fixture.jumps.push(value)
       target().currentTime = value
     },
-    goNext: () => {},
+    goNext() {
+      const target = this.ws010105Data.nextContentInfoUri
+      if (!target) return
+      const partId = new URL(target).searchParams.get("partId")
+      window.__fixture.loads.push(target)
+      history.pushState(null, "", location.pathname + "?partId=" + partId)
+      const chapters = this.ws010105Data.chapters
+      this.ws010105Data = {}
+      setTimeout(() => { this.ws010105Data = { partId, partMeasureSecond: ${VIDEO_SECONDS}, chapters } }, 200)
+    },
     procEndedEvent: () => {},
   }
   window.__dopSetTime = (value) => {
@@ -597,6 +606,29 @@ test("player: op-ed mode colors markers, keeps native controls, survives video r
       .poll(async () => page.evaluate("window.__fixture.jumps.at(-1)"), { timeout: 10_000 })
       .toBe(110)
     expect((await page.evaluate("window.__fixture.jumps.length")) as number).toBe(jumpsBefore + 1)
+  } finally {
+    await context.close()
+  }
+})
+
+// biome-ignore lint/correctness/noEmptyPattern: playwright requires object destructuring for fixtures
+test("player: the next episode loads in place, without a page load", async ({}, testInfo) => {
+  const { context } = await launchExtension(testInfo)
+  try {
+    const page = await context.newPage()
+    await page.goto(`${PLAYER}?partId=p1&dopPlaylistId=pl-1&dopIndex=1`)
+    await expect(page.locator(".d-op-top-meta")).toHaveText("2 / 3", { timeout: 15_000 })
+    // The fixture's goNext behaves like the native one: it follows
+    // nextContentInfoUri, pushes the URL and swaps the episode data. d-OP has
+    // blocked auto-advance by now and must still reach the original method.
+    await page.evaluate(`window.__document = "first"`)
+    await page.locator(".d-op-playlist-btn").last().click()
+    await expect(page.locator(".d-op-top-meta")).toHaveText("3 / 3", { timeout: 8_000 })
+    await expect.poll(() => new URL(page.url()).searchParams.get("partId")).toBe("p2")
+    await expect
+      .poll(() => page.evaluate("window.__fixture.loads"))
+      .toEqual(["https://animestore.docomo.ne.jp/animestore/rest/WS010105?viewType=5&partId=p2"])
+    expect(await page.evaluate("window.__document")).toBe("first")
   } finally {
     await context.close()
   }

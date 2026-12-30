@@ -16,7 +16,7 @@ import {
   SEEK_ACCEPT_TOLERANCE_MS,
   SEEK_COOLDOWN_PLAYBACK_MS,
   SEEK_READY_DEADLINE_MS,
-  SEEK_READY_MAX_ATTEMPTS,
+  SEEK_RETRY_MS,
   STARTUP_LOCK_ITEM_MS,
   STARTUP_LOCK_PLAYBACK_MS,
 } from "./constants"
@@ -331,7 +331,8 @@ export async function setOpEdTransient(ctx: PlayerContext, active: boolean): Pro
 
 /**
  * Seek once metadata is ready (or immediately when readyState>=1) and retry
- * while the landed position is more than 0.5 s off. There is no deadline on
+ * every second until the position is right: the player drops a seek now and then
+ * while it is still starting up (seen live). There is no deadline on
  * metadata: DRM setup can take many seconds, and starting playback early shows
  * the wrong part of the episode. A stale generation drops the pending seek.
  */
@@ -346,24 +347,35 @@ export function seekToStartWhenReady(
     if (alive(ctx, generation)) onReady()
     return
   }
-  let attempts = 0
+  const deadline = ctx.deps.now() + SEEK_READY_DEADLINE_MS
+  let settled = false
+  let retry: unknown
+  // A little past the start still counts: playback may already be running.
+  const landed = (): boolean => {
+    const offset = video.currentTime * 1000 - startMs
+    return offset > -SEEK_ACCEPT_TOLERANCE_MS && offset < SEEK_RETRY_MS + SEEK_ACCEPT_TOLERANCE_MS
+  }
+  const finish = (): void => {
+    settled = true
+    ctx.deps.cancelTimer(retry)
+    video.removeEventListener("seeked", check)
+    if (alive(ctx, generation)) onReady()
+  }
+  const send = (): void => {
+    sendCommand(ctx, { source: PAGE_MESSAGE_SOURCE, type: "SEEK", timeMs: startMs })
+    retry = ctx.deps.schedule(() => {
+      if (settled) return
+      if (!alive(ctx, generation) || landed() || ctx.deps.now() >= deadline) finish()
+      else send()
+    }, SEEK_RETRY_MS)
+  }
+  function check(): void {
+    if (!settled && (landed() || !alive(ctx, generation))) finish()
+  }
   const doSeek = (): void => {
     if (!alive(ctx, generation)) return
-    attempts += 1
-    sendCommand(ctx, { source: PAGE_MESSAGE_SOURCE, type: "SEEK", timeMs: startMs })
-    const onSeeked = (): void => {
-      video.removeEventListener("seeked", onSeeked)
-      ctx.deps.cancelTimer(fallback)
-      if (!alive(ctx, generation)) return
-      if (Math.abs(video.currentTime * 1000 - startMs) < SEEK_ACCEPT_TOLERANCE_MS) onReady()
-      else if (attempts < SEEK_READY_MAX_ATTEMPTS) doSeek()
-      else onReady()
-    }
-    video.addEventListener("seeked", onSeeked)
-    const fallback = ctx.deps.schedule(() => {
-      video.removeEventListener("seeked", onSeeked)
-      if (alive(ctx, generation)) onReady()
-    }, SEEK_READY_DEADLINE_MS)
+    video.addEventListener("seeked", check)
+    send()
   }
   if (video.readyState >= 1 && video.duration) {
     doSeek()

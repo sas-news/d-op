@@ -773,6 +773,10 @@ button:disabled {
   flex-wrap: wrap;
 }
 
+.setting-row input[type="checkbox"] {
+  accent-color: var(--dop-accent);
+}
+
 .setting-label {
   font-weight: 600;
   font-size: 14px;
