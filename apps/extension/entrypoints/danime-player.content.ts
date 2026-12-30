@@ -1,9 +1,12 @@
 import { defineContentScript } from "wxt/utils/define-content-script"
 import { injectScript } from "#imports"
 import "../src/player/player.css"
+import "../src/player/modal.css"
 import { type ChaptersFound, PlayerCommandSchema } from "../../../packages/shared/src/index"
 import { sendPageCommand } from "../src/adapter/isolated-bridge"
 import { installIsolatedBridge } from "../src/adapter/isolated-runtime"
+import { createHistoryCleaner } from "../src/history/history-cleaner"
+import { createHistoryRecord } from "../src/history/history-record"
 import { createAddMenu } from "../src/player/add-menu"
 import { OPED_SESSION_FLAG } from "../src/player/constants"
 import { installKeyboardFocusGuard } from "../src/player/keyboard-focus"
@@ -32,11 +35,24 @@ export default defineContentScript({
   async main() {
     // Isolated world: never touches window.vc. Commands cross to the
     // main-world adapter through the validated postMessage bridge only.
+    const params = new URLSearchParams(window.location.search)
+    const startPart = params.get("partId")
+    const startedByUs = params.has("dopRangeIndex") || params.has("dopPlaylistId")
     const disposeBridge = await installIsolatedBridge(window, async () => {
       await injectScript("/danime-main.js", { keepInDom: true })
     })
     const storage = createUiStorageClient((message) => browser.runtime.sendMessage(message))
     const modal = createModalHost(document)
+    const history = createHistoryCleaner({
+      enabled: async () => (await storage.readPublic()).preferences.cleanHistory === true,
+      record: createHistoryRecord(browser.storage.local),
+      fetchImpl: (input, init) => window.fetch(input, init),
+      parseHtml: (html) => new DOMParser().parseFromString(html, "text/html"),
+      sleep: (ms) => new Promise((resolve) => window.setTimeout(resolve, ms)),
+      log: (label, data) => console.warn("[d-op player]", label, data ?? ""),
+    })
+    // As early as possible: the page itself records the episode while loading.
+    if (startedByUs && startPart !== null) void history.prepare([startPart])
     const getVideo = (): HTMLVideoElement | undefined => {
       const video = document.getElementById("video")
       return video instanceof HTMLVideoElement ? video : undefined
@@ -63,6 +79,7 @@ export default defineContentScript({
       sendPageCommand: (command) => sendPageCommand(command, window),
       storage,
       requestPlayer: (url) => browser.runtime.sendMessage({ kind: "REQUEST_PLAYER", url }),
+      beforeOpenPart: (partId) => history.prepare([partId]),
       getCookie,
       setCookie: (name, value) => {
         // biome-ignore lint/suspicious/noDocumentCookie: the auto-advance pause flag is a real cookie contract inherited from legacy content.js
@@ -117,7 +134,10 @@ export default defineContentScript({
     const onBridgeEvent = (event: Event): void => {
       const detail = (event as CustomEvent<BridgeEventDetail>).detail
       if (detail?.kind === "chapters") {
-        void orchestrator.handleChapters(detail.payload)
+        void orchestrator.handleChapters(detail.payload).then(() => {
+          const { partId } = orchestrator.session()
+          if (partId !== null && orchestrator.mode() !== "idle") return history.clean(partId)
+        })
         addMenu.refresh()
       }
     }
@@ -128,6 +148,16 @@ export default defineContentScript({
       if (parsed.success) void orchestrator.handleCommand(parsed.data)
     }
     browser.runtime.onMessage.addListener(onRuntimeMessage)
+
+    // Two minutes of ordinary playback means the user watches this work.
+    let plainChecks = 0
+    const plainViewing = window.setInterval(() => {
+      const { partId } = orchestrator.session()
+      const playing = getVideo()?.paused === false
+      if (partId === null || orchestrator.mode() !== "idle") plainChecks = 0
+      else if (playing) plainChecks += 1
+      if (partId !== null && plainChecks === 4) void history.keep(partId)
+    }, 30_000)
 
     const onInteraction = (): void => orchestrator.noteInteraction()
     window.addEventListener("pointerdown", onInteraction, true)
@@ -141,6 +171,7 @@ export default defineContentScript({
 
     const dispose = (): void => {
       observer.disconnect()
+      window.clearInterval(plainViewing)
       window.removeEventListener("pointerdown", onInteraction, true)
       window.removeEventListener("keydown", onInteraction, true)
       unsubscribeStorage()

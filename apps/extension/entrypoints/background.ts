@@ -1,4 +1,9 @@
-import { BackgroundRequestSchema, StorageRequestSchema } from "../../../packages/shared/src/index"
+import {
+  BackgroundRequestSchema,
+  PartInfoRequestSchema,
+  StorageRequestSchema,
+} from "../../../packages/shared/src/index"
+import { createPartInfoService } from "../src/parts/part-info"
 import { createPlayerWindowManager, dispatchLifecycleRequest } from "../src/player/window-manager"
 import { createShareImportHandler, type ShareImportSender } from "../src/share/import-handler"
 import {
@@ -10,6 +15,7 @@ import {
   createLocalRepository,
   handleStorageMessage,
 } from "../src/storage"
+import { authorizeStorageRequest } from "../src/storage/authorization"
 import { createTransientStore } from "../src/storage/transient"
 
 export default defineBackground(() => {
@@ -37,6 +43,12 @@ export default defineBackground(() => {
     writeTransient: transient.write,
     windowMode: async () => (await repository.readPublic()).preferences.windowMode,
     newOwnerToken: () => crypto.randomUUID(),
+  })
+
+  const parts = createPartInfoService({
+    driver,
+    fetchImpl: (input, init) => fetch(input, init),
+    now: () => Date.now(),
   })
 
   // Task 22: Firefox ≥140 surfaces the built-in data-collection consent layer
@@ -102,6 +114,17 @@ export default defineBackground(() => {
     if (importReply !== undefined) return importReply
     const manageReply = shareManage(message, sender as ShareManageSender)
     if (manageReply !== undefined) return manageReply
+    const partInfo = PartInfoRequestSchema.safeParse(message)
+    if (partInfo.success) {
+      // Extension pages only, and only while the user has thumbnails on.
+      if (authorizeStorageRequest(sender, "vault", browser.runtime.id).kind === "denied")
+        return undefined
+      return repository
+        .readPublic()
+        .then((state) =>
+          state.preferences.thumbnails === true ? parts.get(partInfo.data.partIds) : {},
+        )
+    }
     const lifecycle = BackgroundRequestSchema.safeParse(message)
     if (lifecycle.success) return dispatchLifecycleRequest(lifecycle.data, windows)
     return undefined

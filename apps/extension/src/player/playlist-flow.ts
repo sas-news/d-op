@@ -193,6 +193,8 @@ export async function playResolvedItem(
     await ctx.deps.requestPlayer(url)
     return
   }
+  await ctx.deps.beforeOpenPart?.(item.partId)
+  if (!alive(ctx, generation)) return
   holdResumePoint(ctx, true)
   sendCommand(ctx, { source: PAGE_MESSAGE_SOURCE, type: "LOAD_PART", partId: item.partId })
   ctx.deps.schedule(() => {

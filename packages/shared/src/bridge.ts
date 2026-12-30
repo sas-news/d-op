@@ -111,6 +111,12 @@ export const BackgroundRequestSchema = z.discriminatedUnion("kind", [
 ])
 export type BackgroundRequest = z.infer<typeof BackgroundRequestSchema>
 
+/** Extension pages → background: episode cards (parts/part-info.ts). */
+export const PartInfoRequestSchema = z.strictObject({
+  kind: z.literal("GET_PART_INFO"),
+  partIds: z.array(opaqueIdSchema(128)).max(200),
+})
+
 export const ExtensionMessageSchema = z.union([BackgroundRequestSchema, PlayerCommandSchema])
 export type ExtensionMessage = z.infer<typeof ExtensionMessageSchema>
 

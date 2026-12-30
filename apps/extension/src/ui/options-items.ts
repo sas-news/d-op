@@ -17,6 +17,7 @@ import {
   parseTimeInput,
 } from "./format"
 import type { OptionsDeps } from "./options"
+import type { PartThumbs } from "./part-thumbs"
 import { runMutation } from "./storage-client"
 import { createTimeStepper } from "./time-stepper"
 
@@ -32,6 +33,7 @@ export type ItemRowContext = {
    *  rows render exactly as before (no checkbox). */
   readonly selection?: BulkSelectionApi
   readonly deps: OptionsDeps
+  readonly thumbs: PartThumbs
   readonly modal: ModalHost
   readonly showStatus: (text: string, type?: "success" | "error") => void
   readonly showConfirm: (message: string) => Promise<boolean>
@@ -343,6 +345,8 @@ export function buildItemRow(
     grip.appendChild(line)
   }
 
+  const slot = ctx.thumbs.slot(doc, item.partId)
+  const picture = slot === null ? [] : [slot]
   const selection = ctx.selection
   if (selection?.isActive(playlist.id) === true) {
     const checkbox = doc.createElement("input")
@@ -353,9 +357,9 @@ export function buildItemRow(
     checkbox.addEventListener("change", () => {
       selection.toggle(playlist.id, item.id, checkbox.checked)
     })
-    li.append(checkbox, grip, info, controls)
+    li.append(checkbox, grip, ...picture, info, controls)
   } else {
-    li.append(grip, info, controls)
+    li.append(grip, ...picture, info, controls)
   }
   return li
 }

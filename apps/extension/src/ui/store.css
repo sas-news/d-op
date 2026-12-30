@@ -3,6 +3,7 @@
   --dop-accent-hover: #ff1a2d;
   --dop-accent-pressed: #b3000e;
   --dop-accent-subtle: rgba(230, 0, 18, 0.15);
+  --dop-accent-text: #ff5c6a;
   --dop-danger: #ff2d55;
   --dop-info: #0a84ff;
   --dop-warning: #ffcc00;
@@ -21,6 +22,8 @@
   --dop-text-tertiary: rgba(255, 255, 255, 0.55);
 
   --dop-font: "Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "YuGothic", "Meiryo", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --dop-font-mono: "SF Mono", "JetBrains Mono", "Fira Code", "Noto Sans JP", monospace;
 
   --dop-radius-sm: 2px;
   --dop-radius-md: 4px;
@@ -147,77 +150,119 @@
   background: transparent;
 }
 
-.d-op-store-modal {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(10, 10, 12, 0.85);
+/* --- まとめて追加 ---------------------------------------------------------- */
+
+.d-op-bulk-bar {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 2147483647;
+  justify-content: flex-end;
+  clear: both;
+  margin: var(--dop-space-4) var(--dop-space-3);
+}
+
+.d-op-bulk-btn {
+  padding: var(--dop-space-4) var(--dop-space-6);
+  border: 1px solid var(--dop-accent);
+  border-radius: var(--dop-radius-sm);
+  background: #ffffff;
+  color: var(--dop-accent);
   font-family: var(--dop-font);
-  animation: dop-modal-in var(--dop-transition-base) ease-out;
-}
-
-@keyframes dop-modal-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-.d-op-store-modal-panel {
-  background: var(--dop-bg-panel);
-  border-radius: var(--dop-radius-lg);
-  padding: var(--dop-space-7);
-  /* Narrow windows: cap the min-width so the panel never overflows. */
-  min-width: min(260px, calc(100vw - 32px));
-  max-width: 80vw;
-  color: var(--dop-text-primary);
-  border: 1px solid var(--dop-border);
-  animation: dop-panel-in var(--dop-transition-base) ease-out;
-}
-
-@keyframes dop-panel-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.d-op-store-modal-panel h3 {
-  margin: 0 0 var(--dop-space-5);
-  font-size: 16px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.02em;
+  cursor: pointer;
 }
 
-.d-op-store-modal-panel p {
-  margin: 0 0 var(--dop-space-5);
-  font-size: 14px;
-  line-height: 1.5;
+.d-op-bulk-btn:hover:not(:disabled) {
+  background: var(--dop-accent);
+  color: #ffffff;
+}
+
+.d-op-bulk-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.d-op-bulk {
+  width: min(420px, calc(100vw - 80px));
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--dop-text-primary);
+}
+
+.d-op-bulk [hidden] {
+  display: none;
+}
+
+.d-op-bulk h4 {
+  margin: var(--dop-space-6) 0 var(--dop-space-3);
+  font-size: 12px;
+  font-weight: 700;
   color: var(--dop-text-secondary);
 }
 
-.d-op-store-modal-footer {
-  display: flex;
-  justify-content: flex-end;
+.d-op-bulk h4:first-child {
+  margin-top: 0;
 }
 
-.d-op-store-modal-footer button {
-  padding: var(--dop-space-4) var(--dop-space-6);
-  border: none;
-  border-radius: var(--dop-radius-sm);
-  background: var(--dop-accent);
-  color: #fff;
+.d-op-bulk p {
+  margin: 0;
+}
+
+.d-op-bulk-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dop-space-4) var(--dop-space-7);
+}
+
+.d-op-bulk-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--dop-space-3);
   cursor: pointer;
+}
+
+.d-op-bulk-option input {
+  appearance: auto;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--dop-accent);
+}
+
+.d-op-bulk-warning {
+  margin-top: var(--dop-space-5);
+  padding: var(--dop-space-5);
+  border: 1px solid var(--dop-warning);
+  border-radius: var(--dop-radius-md);
+  background: rgba(255, 204, 0, 0.1);
+}
+
+.d-op-bulk-warning .d-op-bulk-option {
+  margin-top: var(--dop-space-3);
+  font-weight: 700;
+}
+
+.d-op-bulk select,
+.d-op-bulk input[type="text"] {
+  flex: 1 1 160px;
+  min-width: 0;
+  padding: var(--dop-space-4);
+  border: 1px solid var(--dop-border-strong);
+  border-radius: var(--dop-radius-sm);
+  background: var(--dop-bg-elevated);
+  color: var(--dop-text-primary);
   font-family: var(--dop-font);
   font-size: 13px;
-  font-weight: 600;
-  transition: background var(--dop-transition-fast);
 }
 
-.d-op-store-modal-footer button:hover {
-  background: var(--dop-accent-hover);
+.d-op-bulk .d-op-bulk-note {
+  margin-top: var(--dop-space-6);
+  font-size: 12px;
+  color: var(--dop-text-tertiary);
+}
+
+.d-op-bulk progress {
+  width: 100%;
+  accent-color: var(--dop-accent);
 }
 
 /* v2 additions: loading button state uses a text label + class instead of
@@ -235,18 +280,11 @@
   margin-right: var(--dop-space-2);
 }
 
-/* Reduced motion (task 24): the modal entrance and hover transitions are
-   decorative — removed under prefers-reduced-motion. The loading spinner
-   keeps its animation: it is the only progress signal, not decoration. */
+/* Hover transitions are decorative. The loading spinner keeps its animation:
+   it is the only progress signal. */
 @media (prefers-reduced-motion: reduce) {
-  .d-op-store-modal,
-  .d-op-store-modal-panel {
-    animation: none;
-  }
-
   .d-op-store-btn,
-  .d-op-store-range-item,
-  .d-op-store-modal-footer button {
+  .d-op-store-range-item {
     transition: none;
   }
 }

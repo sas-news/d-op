@@ -2,6 +2,7 @@
 
 import { beforeEach, describe, expect, it } from "vitest"
 import { partInfoUrl } from "../../../../packages/shared/src/origins"
+import { createModalHost } from "../../src/player/modal"
 import { createStorePage, fetchPartChapters, type StorePageDeps } from "../../src/ui/store-page"
 
 const WORK_HTML = `
@@ -28,6 +29,10 @@ function makeDeps(): Harness {
   const harness: Harness = {
     deps: {
       fetchChapters: (partId) => impl(partId),
+      modal: createModalHost(document),
+      bulkAdd: async () => undefined,
+      beforeOpen: async () => undefined,
+      afterOpen: async () => undefined,
       requestPlayer: async (url) => {
         requested.push(url)
       },

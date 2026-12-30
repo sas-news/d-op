@@ -727,3 +727,45 @@ header button.theme-toggle {
   align-items: center;
   justify-content: center;
 }
+
+/* --- Thumbnails (opt-in) --------------------------------------------------- */
+
+.part-thumb {
+  position: relative;
+  flex-shrink: 0;
+  width: 64px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--dop-radius-sm);
+  background: var(--dop-bg-elevated);
+}
+
+.part-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.part-thumb-badge {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 1px 4px;
+  border-top-left-radius: var(--dop-radius-sm);
+  background: rgba(0, 0, 0, 0.78);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.playlist-card-item:has(.part-thumb) {
+  display: flex;
+  align-items: center;
+  gap: var(--dop-space-4);
+}
+
+.item-text {
+  min-width: 0;
+}

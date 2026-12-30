@@ -28,8 +28,8 @@ Entrypoints (`entrypoints/`):
 - `danime-store.content.ts` — isolated script on work/episode pages:
   per-episode OP/ED menus + same-origin chapter fetches.
 - `danime-main.ts` — unlisted main-world script; the only code that may
-  touch `window.vc`. `danime-isolated-runtime.ts` installs the
-  isolated-side bridge (`postMessage` envelopes).
+  touch `window.vc`. The isolated-side bridge (`postMessage` envelopes)
+  is `src/adapter/isolated-runtime.ts`, inside the player content script.
 - `share-site.content.ts` — relay on `d-op.sasnews.dev/p/*` for the web
   "open in d-OP" button (no `externally_connectable`).
 - `popup/`, `options/`, `import/` — toolbar popup, the privileged

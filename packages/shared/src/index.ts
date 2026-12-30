@@ -77,6 +77,7 @@ export {
   newCorrelationId,
   PAGE_MESSAGE_SOURCE,
   PageCommandSchema,
+  PartInfoRequestSchema,
   PlayerCommandSchema,
   SENDER_SURFACES,
   VAULT_PRIVILEGED_SURFACES,

@@ -139,6 +139,8 @@ export type PlayerDeps = {
   readonly sendPageCommand: (command: PageCommand) => void
   readonly storage: PlayerStorage
   readonly requestPlayer: (url: string) => Promise<unknown>
+  /** Runs before another episode is loaded into this player. */
+  readonly beforeOpenPart?: (partId: string) => Promise<void>
   readonly getCookie: (name: string) => string | null
   readonly setCookie: (name: string, value: string) => void
   readonly getOpEdSessionFlag: () => boolean

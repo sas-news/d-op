@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import http from "node:http"
 import path from "node:path"
@@ -45,6 +46,14 @@ function extensionScript(browser, filename) {
   return fs.readFileSync(path.join(outputRoot, target, filename))
 }
 
+// The isolated-world half of the bridge normally lives inside the player content
+// script; the fixture page needs it on its own.
+const isolatedRuntime = execFileSync(
+  "bun",
+  ["build", path.resolve("tests/e2e/fixtures/isolated-runtime.ts"), "--target", "browser"],
+  { maxBuffer: 16 * 1024 * 1024 },
+)
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url ?? "/", `http://${HOST}:${PORT}`)
   if (req.method === "GET" && url.pathname === "/harness.html") {
@@ -67,12 +76,11 @@ const server = http.createServer((req, res) => {
     return
   }
   if (req.method === "GET" && url.pathname === "/danime-isolated-runtime.js") {
-    const browser = req.headers["user-agent"]?.includes("Firefox") ? "firefox" : "chrome"
     res.writeHead(200, {
       "content-type": "application/javascript; charset=utf-8",
       "x-dop-fixture": MARKER,
     })
-    res.end(extensionScript(browser, "danime-isolated-runtime.js"))
+    res.end(isolatedRuntime)
     return
   }
   if (req.method === "GET" && url.pathname === "/api/fixture") {

@@ -67,6 +67,7 @@ const EXPECTED_EXPORTS = [
   "PAGE_MESSAGE_SOURCE",
   "PLAYBACK_URL_PATH",
   "PageCommandSchema",
+  "PartInfoRequestSchema",
   "PatchAckSchema",
   "PatchPlaylistBodySchema",
   "PendingCreateSchema",

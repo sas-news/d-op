@@ -9,12 +9,9 @@
 // marked once (data-dop-decorated) so observer ticks never rebuild the page.
 import { PLAYBACK_URL_PATH } from "../../../../packages/shared/src/origins"
 import { nameSkipRanges } from "../domain/range"
-import {
-  captureFocusOrigin,
-  focusablesIn,
-  restoreFocusOrigin,
-  trapTabKey,
-} from "../player/focus-trap"
+import { focusablesIn } from "../player/focus-trap"
+import type { ModalHost } from "../player/modal"
+import { readBulkWork } from "./bulk-add"
 import { decodeHtmlEntities, formatSec } from "./format"
 
 export type StoreChapter = {
@@ -34,6 +31,11 @@ export type StorePageDeps = {
   /** Send the validated REQUEST_PLAYER message (background window manager). */
   readonly requestPlayer: (url: string) => Promise<unknown>
   readonly origin: () => string
+  readonly modal: ModalHost
+  readonly bulkAdd: () => Promise<void>
+  /** Around every player-API call: it writes the viewing history. */
+  readonly beforeOpen: (partIds: readonly string[]) => Promise<void>
+  readonly afterOpen: (partId: string) => Promise<unknown>
   readonly schedule: (callback: () => void, ms: number) => unknown
   readonly cancelTimer: (timer: unknown) => void
   readonly debounceMs: number
@@ -66,7 +68,7 @@ export function createStorePage(doc: Document, deps: StorePageDeps): StorePage {
   let disposed = false
 
   function findWorkTitle(): string {
-    return doc.querySelector("h1")?.textContent?.trim() ?? ""
+    return readBulkWork(doc).title
   }
 
   function findEpisodeTitle(element: Element): string {
@@ -189,57 +191,42 @@ export function createStorePage(doc: Document, deps: StorePageDeps): StorePage {
     ;(focusablesIn(el)[0] ?? el).focus()
   }
 
-  /** Custom error modal — never native alert/confirm (styles-store.css
-   *  parity: #d-op-store-modal). Task 24: real dialog semantics — labelled,
-   *  Tab-trapped, and focus returns to the element that had it on open. */
-  function showError(message: string): Promise<null> {
-    return new Promise<null>((resolve) => {
-      doc.getElementById("d-op-store-modal")?.remove()
-      const focusOrigin = captureFocusOrigin(doc)
-      const modal = doc.createElement("div")
-      modal.id = "d-op-store-modal"
-      modal.className = "d-op-store-modal"
-      const panel = doc.createElement("div")
-      panel.className = "d-op-store-modal-panel"
-      panel.setAttribute("role", "dialog")
-      panel.setAttribute("aria-modal", "true")
-      panel.setAttribute("aria-labelledby", "d-op-store-modal-title")
-      panel.tabIndex = -1
-      const title = doc.createElement("h3")
-      title.id = "d-op-store-modal-title"
-      title.textContent = "エラー"
-      const body = doc.createElement("p")
-      body.textContent = message
-      const footer = doc.createElement("div")
-      footer.className = "d-op-store-modal-footer"
-      const ok = doc.createElement("button")
-      ok.type = "button"
-      ok.textContent = "OK"
-      const close = (): void => {
-        modal.remove()
-        doc.removeEventListener("keydown", onKey)
-        resolve(null)
-        restoreFocusOrigin(focusOrigin)
-      }
-      const onKey = (event: KeyboardEvent): void => {
-        if (event.key === "Escape") {
-          event.stopPropagation()
-          close()
-          return
-        }
-        trapTabKey(panel, event)
-      }
-      ok.addEventListener("click", close)
-      doc.addEventListener("keydown", onKey)
-      footer.appendChild(ok)
-      panel.append(title, body, footer)
-      modal.appendChild(panel)
-      modal.addEventListener("click", (event) => {
-        if (event.target === modal) close()
-      })
-      ;(doc.body ?? doc.documentElement).appendChild(modal)
-      ok.focus()
+  async function showError(message: string): Promise<void> {
+    await deps.modal.show({
+      title: "エラー",
+      body: message,
+      buttons: [{ label: "OK", value: "ok", primary: true }],
     })
+  }
+
+  /** One "まとめて追加" button above the episode list. */
+  function addBulkButton(): void {
+    if (doc.querySelector(".d-op-bulk-bar") !== null) return
+    const episodes = readBulkWork(doc).episodes
+    const first = doc.querySelector<HTMLElement>(".itemModule[data-dop-decorated]")
+    if (episodes.length < 2 || first === null) return
+    const bar = doc.createElement("div")
+    bar.className = "d-op-bulk-bar"
+    const button = doc.createElement("button")
+    button.type = "button"
+    button.className = "d-op-bulk-btn"
+    button.textContent = "OP/EDをまとめて追加"
+    button.addEventListener("click", () => {
+      if (button.disabled) return
+      button.disabled = true
+      void deps
+        .bulkAdd()
+        .catch(async (error: unknown) => {
+          deps.log?.("bulk-add-failed", error)
+          await showError("まとめて追加できませんでした。")
+        })
+        .finally(() => {
+          button.disabled = false
+        })
+    })
+    bar.appendChild(button)
+    const list = first.closest(".itemWrapper") ?? first
+    list.before(bar)
   }
 
   /** Decorate every undecorated .itemModule — idempotent via
@@ -271,8 +258,10 @@ export function createStorePage(doc: Document, deps: StorePageDeps): StorePage {
         button.classList.add("d-op-store-btn-loading")
         void (async () => {
           try {
+            await deps.beforeOpen([partId])
             const data = await deps.fetchChapters(partId)
             if (disposed) return
+            if (data !== null) void deps.afterOpen(partId)
             if (data !== null && data.chapters.length > 0) {
               showRangeMenu(item, data.chapters, data.durationMs, episodeTitle, button)
             } else {
@@ -293,6 +282,7 @@ export function createStorePage(doc: Document, deps: StorePageDeps): StorePage {
       item.appendChild(controls)
       item.dataset["dopDecorated"] = "true"
     }
+    addBulkButton()
   }
 
   function scheduleDecorate(): void {
@@ -317,7 +307,8 @@ export function createStorePage(doc: Document, deps: StorePageDeps): StorePage {
       if (decorateTimer !== undefined) deps.cancelTimer(decorateTimer)
       decorateTimer = undefined
       closeMenu()
-      doc.getElementById("d-op-store-modal")?.remove()
+      deps.modal.dispose()
+      doc.querySelector(".d-op-bulk-bar")?.remove()
       for (const item of doc.querySelectorAll<HTMLElement>(".itemModule[data-dop-decorated]")) {
         item.querySelector(".d-op-store-controls")?.remove()
         delete item.dataset["dopDecorated"]

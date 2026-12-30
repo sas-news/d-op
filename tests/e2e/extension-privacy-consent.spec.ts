@@ -443,13 +443,15 @@ test("granted: publish/import run with whitelisted payloads only", async ({}, te
     // Whitelist proof: every observed call is a Share API call and every
     // body contains ONLY contract fields — no local ids, no secrets, no
     // credentials travel in bodies or URLs.
-    const calls = rig.apiLog.map((call) => `${call.method} ${call.path}`)
-    expect(calls).toEqual([
-      "POST /api/v1/playlists",
-      `PATCH /api/v1/playlists/${SHARE_ID}`,
-      `GET /api/v1/playlists/${IMPORT_ID}`,
-      `POST /api/v1/playlists/${IMPORT_ID}/import`,
-    ])
+    // The import notification is fire-and-forget: it may leave after the reply.
+    await expect
+      .poll(() => rig.apiLog.map((call) => `${call.method} ${call.path}`))
+      .toEqual([
+        "POST /api/v1/playlists",
+        `PATCH /api/v1/playlists/${SHARE_ID}`,
+        `GET /api/v1/playlists/${IMPORT_ID}`,
+        `POST /api/v1/playlists/${IMPORT_ID}/import`,
+      ])
     // POST create body IS the SharedPlaylist projection — exactly the
     // publish whitelist, nothing else.
     const createBody = rig.apiLog[0]?.body as Record<string, unknown>
