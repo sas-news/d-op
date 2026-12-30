@@ -4,7 +4,7 @@
 // shows only detached records without ever rendering key material. There is
 // no standalone key-discard action — remote delete retires the key only
 // after a confirmed remote deletion.
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { InMemoryStorageDriver } from "../../src/storage/driver"
 import { createLocalRepository } from "../../src/storage/repository"
 import { createOptionsController, type OptionsDeps } from "../../src/ui/options"
@@ -130,8 +130,13 @@ describe("options 共有管理 (detached publication records)", () => {
     await settle()
 
     // The record is detached — not dropped — and listed as ローカル削除済み.
-    const rows = document.querySelectorAll("#managementList .management-row")
-    expect(rows).toHaveLength(1)
+    // The delete runs through storage and a re-render, so wait for the result
+    // instead of a fixed number of ticks (it failed once on a busy machine).
+    const rows = await vi.waitFor(() => {
+      const found = document.querySelectorAll("#managementList .management-row")
+      expect(found).toHaveLength(1)
+      return found
+    })
     expect(rows[0]?.getAttribute("data-share-id")).toBe("abcdefghijklmnopqrstuv")
     const vault = await deps.storage.readVault()
     expect(vault.publications[0]).toMatchObject({
