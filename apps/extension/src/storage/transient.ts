@@ -36,3 +36,42 @@ export async function writeTransientState(
 ): Promise<void> {
   await driver.set({ [TRANSIENT_STATE_KEY]: TransientStateSchema.parse(state) })
 }
+
+export type TransientWriteReply =
+  | { readonly kind: "transient-committed"; readonly generation: number }
+  | { readonly kind: "transient-conflict"; readonly generation: number }
+
+export type TransientStore = {
+  readonly read: () => Promise<TransientState>
+  readonly write: (state: TransientState) => Promise<TransientWriteReply>
+}
+
+/**
+ * The background's only door to the transient envelope. Writes are serialized
+ * and accepted only when they build on the current generation, so a content
+ * script and the window manager can no longer overwrite each other's fields;
+ * mutateTransientState re-reads and retries on a conflict.
+ */
+/** One queue per driver, so every store handle shares the same order. */
+const tails = new WeakMap<StorageDriver, Promise<unknown>>()
+
+export function createTransientStore(driver: StorageDriver): TransientStore {
+  return {
+    read: () => readTransientState(driver),
+    write: (state) => {
+      const run = (tails.get(driver) ?? Promise.resolve()).then(
+        async (): Promise<TransientWriteReply> => {
+          const { generation } = await readTransientState(driver)
+          if (state.generation !== generation + 1) return { kind: "transient-conflict", generation }
+          await writeTransientState(driver, state)
+          return { kind: "transient-committed", generation: state.generation }
+        },
+      )
+      tails.set(
+        driver,
+        run.catch(() => undefined),
+      )
+      return run
+    },
+  }
+}

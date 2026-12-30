@@ -20,7 +20,7 @@ export const STARTUP_LOCK_ITEM_MS = 800
 export const STARTUP_LOCK_PLAYBACK_MS = 8000
 /** Minimum gap between two enforce actions — DOP_ENFORCE_MIN_GAP_MS (common.js:21). */
 export const ENFORCE_MIN_GAP_MS = 200
-/** seekToStartWhenReady metadata/seeked deadline — DOP_SEEK_READY_DEADLINE_MS (common.js:23). */
+/** How long one seek may take before playback starts anyway. */
 export const SEEK_READY_DEADLINE_MS = 3000
 /** seekToStartWhenReady seek attempts — legacy `retries < 3` (content.js:196). */
 export const SEEK_READY_MAX_ATTEMPTS = 3
@@ -36,6 +36,12 @@ export const PANEL_HIDE_DELAY_MS = 3000
 export const SEEK_MARKER_DEBOUNCE_MS = 100
 /** ♪ add-popup hover hide delay — DOP_POPUP_HIDE_DELAY_MS (common.js:26). */
 export const ADD_POPUP_HIDE_DELAY_MS = 200
+/** In-page episode switch: reload the page instead when the new episode has not
+ *  arrived by then. */
+export const LOAD_PART_TIMEOUT_MS = 10_000
+/** Ask before continuing on its own after this long without any input, like the
+ *  native player does. */
+export const IDLE_CONFIRM_MS = 3 * 60 * 60 * 1000
 /** Work-page MutationObserver decorate debounce — DOP_STORE_DEBOUNCE_MS (common.js:28). */
 export const STORE_DEBOUNCE_MS = 300
 /** DOM reattach debounce for the player MutationObserver (v2 guard; legacy

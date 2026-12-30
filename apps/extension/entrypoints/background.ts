@@ -10,7 +10,7 @@ import {
   createLocalRepository,
   handleStorageMessage,
 } from "../src/storage"
-import { readTransientState, writeTransientState } from "../src/storage/transient"
+import { createTransientStore } from "../src/storage/transient"
 
 export default defineBackground(() => {
   const driver = createBrowserStorageDriver(browser.storage.local)
@@ -19,6 +19,7 @@ export default defineBackground(() => {
     now: () => new Date().toISOString(),
     newId: () => crypto.randomUUID(),
   })
+  const transient = createTransientStore(driver)
   const windows = createPlayerWindowManager({
     tabs: {
       get: (tabId) => browser.tabs.get(tabId),
@@ -32,8 +33,8 @@ export default defineBackground(() => {
       get: (windowId) => browser.windows.get(windowId),
       create: (props) => browser.windows.create(props),
     },
-    readTransient: () => readTransientState(driver),
-    writeTransient: (state) => writeTransientState(driver, state),
+    readTransient: transient.read,
+    writeTransient: transient.write,
     windowMode: async () => (await repository.readPublic()).preferences.windowMode,
     newOwnerToken: () => crypto.randomUUID(),
   })
@@ -93,7 +94,7 @@ export default defineBackground(() => {
     if (StorageRequestSchema.safeParse(message).success) {
       return handleStorageMessage(message, sender, {
         repository,
-        driver,
+        transient,
         extensionId: browser.runtime.id,
       })
     }

@@ -17,18 +17,19 @@ import type {
   LocalPlaylist,
 } from "../../../../packages/shared/src/local-model"
 import { addItem, createPlaylist } from "../domain/playlist"
-import { guessRangeName } from "../domain/range"
+import { type NamedRange, nameSkipRanges } from "../domain/range"
 import type { CommandReply, PublicLocalState } from "../storage/repository"
 import { decodeHtmlEntities, formatSec, formatSecTenths, isSystemPlaylist } from "../ui/format"
 import { runMutation } from "../ui/storage-client"
 import { createTimeStepper } from "../ui/time-stepper"
 import { ADD_POPUP_HIDE_DELAY_MS } from "./constants"
 import type { EnforcedRange } from "./enforcement"
-import type { CustomDraft, ModalRequest, NamedRange, PlayerVideo } from "./runtime"
+import type { CustomDraft, ModalRequest, PlayerVideo } from "./runtime"
 
 export type AddMenuSession = {
   readonly partId: string | null
   readonly chapters: readonly EnforcedRange[] | null
+  readonly durationMs: number | null
 }
 
 export type AddMenuDeps = {
@@ -237,24 +238,7 @@ export function createAddMenu(doc: Document, deps: AddMenuDeps): AddMenu {
       const names = await loadRangeNames(partId)
       if (disposed) return
       popup.replaceChildren()
-      const video = deps.getVideo()
-      const durationMs =
-        video !== undefined && Number.isFinite(video.duration) && video.duration > 0
-          ? video.duration * 1000
-          : Number.POSITIVE_INFINITY
-      // Same type==='none' filter as legacy getNoneRanges — non-none
-      // chapters are story segments, not skip candidates.
-      const chapters = (session.chapters ?? []).filter((chapter) => chapter.type === "none")
-      const ranges: NamedRange[] = chapters.map((chapter, index) => ({
-        startMs: chapter.startMs,
-        endMs: chapter.endMs,
-        name: guessRangeName({
-          range: { start: chapter.startMs, end: chapter.endMs },
-          index,
-          total: chapters.length,
-          durationMs,
-        }),
-      }))
+      const ranges = nameSkipRanges(session.chapters ?? [], session.durationMs)
       if (ranges.length === 0) {
         const emptyRow = createPopupRow("スキップ区間なし", () => {})
         emptyRow.disabled = true

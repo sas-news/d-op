@@ -79,11 +79,7 @@ export const RANK_WINDOWS_DAYS = [30, 90] as const
 
 // --- Origins and identifiers -----------------------------------------------
 
-export const SUPPORTED_ORIGINS = [
-  "https://animestore.docomo.ne.jp",
-  "https://anime.dmkt-sp.jp",
-] as const
-export const PLAYBACK_URL_PATH = "/animestore/sc_d_pc" as const
+export { PLAYBACK_URL_PATH, SUPPORTED_ORIGINS } from "./origins"
 export const OPAQUE_ID_PATTERN = /^[A-Za-z0-9_-]+$/
 export const RATE_LIMITS = {
   createsPerMinute: 5,

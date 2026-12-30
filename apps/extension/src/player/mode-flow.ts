@@ -1,13 +1,13 @@
 // Op-ed and custom-preview mode flows — ports enterOpEdMode (content.js:
 // 408-427), startWorkPageRange (430-446), the custom-test branch of
 // showCustomRangeBar (1233-1370) and the native-skip cookie contract
-// (122-138). Chapter naming stays heuristic (guessRangeName): d-Anime only
+// (122-138). Chapter naming is inferred (domain/range.ts): d-Anime only
 // marks chapters type==='none', never OP/ED (docs/danime-player-contract.md §2).
 import { PAGE_MESSAGE_SOURCE } from "../../../../packages/shared/src/bridge"
-import { guessRangeName } from "../domain/range"
+import { type NamedRange, nameSkipRanges } from "../domain/range"
 import { STARTUP_LOCK_PLAYBACK_MS } from "./constants"
 import {
-  type NamedRange,
+  holdResumePoint,
   type PlayerContext,
   renderPlayerUi,
   resetNativeSkip,
@@ -19,24 +19,7 @@ import {
 } from "./runtime"
 
 function namedSkipRanges(ctx: PlayerContext): NamedRange[] {
-  const video = ctx.deps.getVideo()
-  const durationMs =
-    video !== undefined && Number.isFinite(video.duration) && video.duration > 0
-      ? video.duration * 1000
-      : Number.POSITIVE_INFINITY
-  // Legacy getNoneRanges: only chapters marked type==='none' are skippable
-  // sections — avant/mainStory segments are story structure, never ranges.
-  const chapters = (ctx.chapters ?? []).filter((chapter) => chapter.type === "none")
-  return chapters.map((chapter, index) => ({
-    startMs: chapter.startMs,
-    endMs: chapter.endMs,
-    name: guessRangeName({
-      range: { start: chapter.startMs, end: chapter.endMs },
-      index,
-      total: chapters.length,
-      durationMs,
-    }),
-  }))
+  return nameSkipRanges(ctx.chapters ?? [], ctx.durationMs)
 }
 
 /**
@@ -57,6 +40,7 @@ export async function enterOpEdMode(ctx: PlayerContext, startIndex = 0): Promise
   ctx.previewRange = null
   ctx.state = { mode: "op-ed", ranges, rangeIndex: index }
   setNativeSkip(ctx, true, false)
+  holdResumePoint(ctx, true)
   ctx.deps.setOpEdSessionFlag(true)
   renderPlayerUi(ctx)
   sendCommand(ctx, { source: PAGE_MESSAGE_SOURCE, type: "PAUSE" })

@@ -77,15 +77,16 @@ describe("player orchestrator", () => {
     expect(orchestrator.mode()).toBe("playlist")
     // Params stripped before acting (content.js:393).
     expect(h.replacedUrls).toEqual([`${DANIME}?partId=p1`])
-    // UNBLOCK (idle reset) → BLOCK_AUTO_ADVANCE (playlist) → PAUSE → SEEK → PLAY.
+    // UNBLOCK (idle reset) → playlist takes over: BLOCK, HOLD, PAUSE, SEEK, PLAY.
     expect(h.commands.map((c) => c.type)).toEqual([
       "UNBLOCK_AUTO_ADVANCE",
       "BLOCK_AUTO_ADVANCE",
+      "HOLD_RESUME_POINT",
       "PAUSE",
       "SEEK",
       "PLAY",
     ])
-    expect(h.commands[3]).toMatchObject({ type: "SEEK", timeMs: 10_000 })
+    expect(h.commands[4]).toMatchObject({ type: "SEEK", timeMs: 10_000 })
     // Playlist mode hides native prev/next and skipUi.
     const snap = h.renders.at(-1)
     expect(snap).toMatchObject({
@@ -126,7 +127,7 @@ describe("player orchestrator", () => {
     expect(h.renders.at(-1)?.panelMeta).toBe("2 / 3")
   })
 
-  it("advances across episodes through REQUEST_PLAYER with dop params", async () => {
+  async function playingLastOfP1() {
     const h = makeHarness({
       url: `${DANIME}?partId=p1&dopPlaylistId=pl-1&dopIndex=1`,
       playlists: [playlist],
@@ -135,11 +136,77 @@ describe("player orchestrator", () => {
     const orchestrator = createPlayerOrchestrator(h.deps)
     await orchestrator.handleChapters(CHAPTERS)
     await settle()
+    h.commands.length = 0
+    return { h, orchestrator }
+  }
+
+  it("loads the next episode in the running player and starts its range", async () => {
+    const { h, orchestrator } = await playingLastOfP1()
     await orchestrator.handleCommand({ type: "PLAYLIST_NEXT" })
     await settle()
-    // item c is partId p2 → cross-episode navigation keeps the item url and
-    // adds dopPlaylistId + real index (content.js:317-328).
+    // No page navigation: the player itself switches to p2.
+    expect(h.commands).toEqual([{ source: "d-op-injected", type: "LOAD_PART", partId: "p2" }])
+    expect(h.requestedPlayers).toEqual([])
+    // Events of the outgoing video must not advance the list again.
+    h.video.ended = true
+    h.video.fire("ended")
+    h.video.fire("timeupdate")
+    await settle()
+    expect(h.commands).toHaveLength(1)
+    // The player pushed the new URL and delivered the new episode's data.
+    h.video.ended = false
+    h.setUrl(`${DANIME}?partId=p2`)
+    await orchestrator.handleChapters(CHAPTERS)
+    await settle()
+    expect(h.commands).toContainEqual(expect.objectContaining({ type: "SEEK", timeMs: 5_000 }))
+    expect(h.commands.at(-1)?.type).toBe("PLAY")
+    expect(h.renders.at(-1)?.panelMeta).toBe("3 / 3")
+    h.flushTimers()
+    await settle()
+    expect(h.requestedPlayers).toEqual([])
+  })
+
+  it("falls back to page navigation when the episode never arrives", async () => {
+    const { h, orchestrator } = await playingLastOfP1()
+    await orchestrator.handleCommand({ type: "PLAYLIST_NEXT" })
+    await settle()
+    h.flushTimers()
+    await settle()
+    // The item url plus dopPlaylistId + real index resumes the list there.
     expect(h.requestedPlayers).toEqual([`${DANIME}?partId=p2&dopPlaylistId=pl-1&dopIndex=2`])
+  })
+
+  it("asks before continuing after hours without input", async () => {
+    const { h, orchestrator } = await playingLastOfP1()
+    h.setNow(1_000_000 + 4 * 60 * 60 * 1000)
+    h.video.fire("ended")
+    await settle()
+    expect(h.modalRequests.at(-1)?.title).toBe("まだ見ていますか？")
+    expect(h.commands.some((command) => command.type === "LOAD_PART")).toBe(false)
+    h.answerModal("continue")
+    await settle()
+    expect(h.commands.some((command) => command.type === "LOAD_PART")).toBe(true)
+    expect(orchestrator.mode()).toBe("playlist")
+  })
+
+  it("waits for slow metadata instead of playing from the wrong position", async () => {
+    const h = makeHarness({
+      url: `${DANIME}?partId=p1&dopRangeIndex=0`,
+      videoFollowsCommands: true,
+    })
+    h.video.readyState = 0
+    h.video.duration = Number.NaN
+    const orchestrator = createPlayerOrchestrator(h.deps)
+    await orchestrator.handleChapters(CHAPTERS)
+    await settle()
+    h.flushTimers()
+    await settle()
+    expect(h.commands.map((c) => c.type)).not.toContain("PLAY")
+    h.video.readyState = 1
+    h.video.duration = 180
+    h.video.fire("loadedmetadata")
+    await settle()
+    expect(h.commands.slice(-2).map((c) => c.type)).toEqual(["SEEK", "PLAY"])
   })
 
   it("shows the end menu at the end boundary; restart replays real index 0", async () => {
@@ -161,7 +228,7 @@ describe("player orchestrator", () => {
     h.answerModal("restart")
     await settle()
     // Restart = explicit action to real index 0 (never a wrap-around).
-    expect(h.requestedPlayers).toEqual([`${DANIME}?partId=p1&dopPlaylistId=pl-1&dopIndex=0`])
+    expect(h.commands).toContainEqual({ source: "d-op-injected", type: "LOAD_PART", partId: "p1" })
   })
 
   it("boundary start pauses without wrapping", async () => {
@@ -247,11 +314,12 @@ describe("player orchestrator", () => {
     expect(h.commands.map((c) => c.type)).toEqual([
       "UNBLOCK_AUTO_ADVANCE",
       "UNBLOCK_AUTO_ADVANCE",
+      "HOLD_RESUME_POINT",
       "PAUSE",
       "SEEK",
       "PLAY",
     ])
-    expect(h.commands[3]).toMatchObject({ type: "SEEK", timeMs: 10_000 })
+    expect(h.commands[4]).toMatchObject({ type: "SEEK", timeMs: 10_000 })
   })
 
   it("resumes a fresh stored playback on the same episode", async () => {

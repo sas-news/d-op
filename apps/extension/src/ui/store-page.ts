@@ -2,13 +2,13 @@
 // 1-203). Adds an 'OP/ED' button to each .itemModule; click fetches that
 // one episode's chapters from the player API (WS010105, the JSON the native
 // player loads itself) and shows a range menu of type==='none'
-// chapters named by guessRangeName. When the fetch fails or yields no
+// chapters named by domain/range. When the fetch fails or yields no
 // chapters, the menu falls back to opening the player at dopRangeIndex=0 —
 // the player page then applies its own chapter flow (first-range fallback).
 // Dynamic items are decorated via a debounced MutationObserver; each item is
 // marked once (data-dop-decorated) so observer ticks never rebuild the page.
-import { PLAYBACK_URL_PATH } from "../../../../packages/shared/src/limits"
-import { guessRangeName } from "../domain/range"
+import { PLAYBACK_URL_PATH } from "../../../../packages/shared/src/origins"
+import { nameSkipRanges } from "../domain/range"
 import {
   captureFocusOrigin,
   focusablesIn,
@@ -110,10 +110,10 @@ export function createStorePage(doc: Document, deps: StorePageDeps): StorePage {
     anchor: HTMLElement,
   ): void {
     closeMenu()
-    const none = chapters
-      .filter((chapter) => chapter.type === "none")
-      .slice()
-      .sort((a, b) => a.start - b.start)
+    const ranges = nameSkipRanges(
+      chapters.map(({ start, end, type }) => ({ startMs: start, endMs: end, type })),
+      durationMs,
+    )
 
     const el = doc.createElement("div")
     el.id = "d-op-store-range-menu"
@@ -123,7 +123,7 @@ export function createStorePage(doc: Document, deps: StorePageDeps): StorePage {
     el.setAttribute("role", "menu")
     el.setAttribute("aria-label", "スキップ区間")
 
-    if (none.length === 0) {
+    if (ranges.length === 0) {
       const row = doc.createElement("button")
       row.type = "button"
       row.className = "d-op-store-range-item d-op-store-range-disabled"
@@ -132,18 +132,12 @@ export function createStorePage(doc: Document, deps: StorePageDeps): StorePage {
       row.disabled = true
       el.appendChild(row)
     } else {
-      for (const [index, chapter] of none.entries()) {
-        const name = guessRangeName({
-          range: { start: chapter.start, end: chapter.end },
-          index,
-          total: none.length,
-          durationMs: durationMs ?? Number.POSITIVE_INFINITY,
-        })
+      for (const [index, range] of ranges.entries()) {
         const row = doc.createElement("button")
         row.type = "button"
         row.className = "d-op-store-range-item"
         row.setAttribute("role", "menuitem")
-        row.textContent = `${name} (${formatSec(chapter.start)}-${formatSec(chapter.end)})`
+        row.textContent = `${range.name} (${formatSec(range.startMs)}-${formatSec(range.endMs)})`
         row.addEventListener("click", (event) => {
           event.stopPropagation()
           closeMenu()
@@ -330,14 +324,6 @@ export function createStorePage(doc: Document, deps: StorePageDeps): StorePage {
       }
     },
   }
-}
-
-/** d-Anime player API path — the JSON the native player itself loads. The
- *  sc_d_pc document carries no chapter data; this response does. */
-const PART_INFO_PATH = "/animestore/rest/WS010105"
-
-export function partInfoUrl(origin: string, partId: string): string {
-  return `${origin}${PART_INFO_PATH}?viewType=5&partId=${encodeURIComponent(partId)}`
 }
 
 /** Fetch one episode's chapters from the player API. Requires the user's own

@@ -2,7 +2,7 @@
 // formatting/parsing utilities (seconds, formatTime, formatSec,
 // parseTimeInput, decodeHtmlEntities) and the legacy __dop_ system-playlist
 // filter. Pure DOM-free except decodeHtmlEntities (DOMParser).
-import { PLAYBACK_URL_PATH } from "../../../../packages/shared/src/limits"
+import { PLAYBACK_URL_PATH } from "../../../../packages/shared/src/origins"
 
 /** Legacy `formatSec` (common.js:68): milliseconds → "m:ss" floored. */
 export function formatSec(ms: number): string {

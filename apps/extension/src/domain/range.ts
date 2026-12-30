@@ -1,52 +1,65 @@
-import { type LocalRange, LocalRangeSchema } from "../../../../packages/shared/src/local-model"
+// Skip-range naming — the single place that turns d-Anime chapters into named
+// ranges. d-Anime marks skippable sections only as type==='none' and never says
+// which one is the OP or ED, so names are inferred from length and position.
+// Every surface (♪ menu, seek markers, op-ed mode, work-page menu) goes through
+// nameSkipRanges, so one episode can never show two different names.
 
-export type RangeParseResult =
-  | { readonly kind: "valid"; readonly range: LocalRange | null }
-  | { readonly kind: "invalid-range"; readonly issues: readonly string[] }
+export type ChapterRange = {
+  readonly startMs: number
+  readonly endMs: number
+  readonly type?: string | undefined
+}
+export type NamedRange = { readonly startMs: number; readonly endMs: number; readonly name: string }
 
-export function parseRange(input: unknown): RangeParseResult {
-  if (input === null) return { kind: "valid", range: null }
-  const parsed = LocalRangeSchema.safeParse(input)
-  if (parsed.success) return { kind: "valid", range: parsed.data }
-  return {
-    kind: "invalid-range",
-    issues: parsed.error.issues.map((issue) => issue.path.map(String).join(".")),
+const OP_ED_MIN_MS = 75_000
+const OP_ED_MAX_MS = 105_000
+/** Shortened EDs exist (59 s observed); anything shorter is a card or teaser. */
+const SHORT_ED_MIN_MS = 30_000
+const INTRO_MAX_MS = 15_000
+const ENDING_ZONE_MS = 300_000
+
+/**
+ * Episode length for naming: the player API's own value, else the end of the
+ * last chapter (chapters cover the whole episode). Never the <video> element —
+ * its duration arrives late, which used to freeze an ED as "パート2".
+ */
+export function episodeDurationMs(
+  chapters: readonly ChapterRange[],
+  reportedMs?: number | null,
+): number {
+  if (typeof reportedMs === "number" && Number.isFinite(reportedMs) && reportedMs > 0) {
+    return reportedMs
   }
+  return chapters.reduce((max, chapter) => Math.max(max, chapter.endMs), 0)
 }
 
-type GuessRangeNameInput = {
-  readonly range: Pick<LocalRange, "start" | "end">
-  readonly index: number
-  readonly total: number
-  readonly durationMs: number
-}
-
-export function guessRangeName(input: GuessRangeNameInput): string {
-  const lengthMs = input.range.end - input.range.start
-  const nearStart = input.range.start < 180_000
-  const veryStart = input.range.start < 15_000
-  const nearEnd = input.durationMs - input.range.end < 300_000
-  const opEdDuration = lengthMs >= 75_000 && lengthMs <= 105_000
-  const introDuration = lengthMs < 15_000
-
-  if (input.total === 1) {
-    if (opEdDuration && nearStart) return "OP"
-    if (introDuration && veryStart) return "イントロ"
-    if (opEdDuration && nearEnd) return "ED"
-    return "パート1"
-  }
-  if (input.total === 2) {
-    if (input.index === 0) {
-      if (opEdDuration && nearStart) return "OP"
-      if (introDuration && veryStart) return "イントロ"
-      return "パート1"
+/** Skippable chapters in time order, named. */
+export function nameSkipRanges(
+  chapters: readonly ChapterRange[],
+  reportedDurationMs?: number | null,
+): NamedRange[] {
+  const durationMs = episodeDurationMs(chapters, reportedDurationMs)
+  const ranges = chapters
+    .filter((chapter) => chapter.type === "none")
+    .slice()
+    .sort((a, b) => a.startMs - b.startMs)
+  let opTaken = false
+  return ranges.map(({ startMs, endMs }, index) => {
+    const lengthMs = endMs - startMs
+    const inEnding = startMs > durationMs / 2 && durationMs - endMs < ENDING_ZONE_MS
+    const fullLength = lengthMs >= OP_ED_MIN_MS && lengthMs <= OP_ED_MAX_MS
+    let name = `パート${index + 1}`
+    if (lengthMs < INTRO_MAX_MS && startMs < INTRO_MAX_MS) name = "イントロ"
+    else if (
+      inEnding &&
+      (fullLength ||
+        (index === ranges.length - 1 && lengthMs >= SHORT_ED_MIN_MS && lengthMs < OP_ED_MIN_MS))
+    )
+      name = "ED"
+    else if (fullLength && !opTaken) {
+      name = "OP"
+      opTaken = true
     }
-    if (opEdDuration && nearEnd) return "ED"
-    if (introDuration && veryStart) return "イントロ"
-    return "パート2"
-  }
-  if (input.index === 0 && introDuration && veryStart) return "イントロ"
-  if (input.index === input.total - 1 && opEdDuration && nearEnd) return "ED"
-  if (input.index > 0 && input.index < input.total - 1 && opEdDuration && nearStart) return "OP"
-  return `パート${input.index + 1}`
+    return { startMs, endMs, name }
+  })
 }

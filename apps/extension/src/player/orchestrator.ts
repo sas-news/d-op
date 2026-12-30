@@ -30,10 +30,12 @@ import {
 } from "./mode-flow"
 import {
   advancePlayback,
+  autoAdvance,
   findPlaylist,
   handlePrevClick,
   jumpToOrderPosition,
   refreshSameVideoItems,
+  startLoadedItem,
 } from "./playlist-flow"
 import { resumePlaybackIfAny, startFromPlaylistParams } from "./resume-flow"
 import {
@@ -77,12 +79,15 @@ export type PlayerOrchestrator = {
   readonly handleChapters: (payload: ChaptersFound) => Promise<void>
   readonly handleCommand: (command: PlayerCommand) => Promise<void>
   readonly handleDomMutation: () => void
+  /** Any pointer/key input — keeps the idle confirmation away. */
+  readonly noteInteraction: () => void
   /** Canonical storage writes (any surface) → debounced marker refresh. */
   readonly handleStorageChange: () => void
   /** Current partId + chapter list for the ♪ add menu. */
   readonly session: () => {
     readonly partId: string | null
     readonly chapters: PlayerContext["chapters"]
+    readonly durationMs: number | null
   }
   readonly customPreview: CustomPreviewApi
   readonly dispose: () => void
@@ -111,7 +116,7 @@ export function createPlayerOrchestrator(deps: PlayerDeps): PlayerOrchestrator {
   }
 
   function onEnded(): void {
-    if (ctx.state.mode === "playlist") void advancePlayback(ctx, 1)
+    if (ctx.state.mode === "playlist" && ctx.loadingPartId === null) void autoAdvance(ctx)
   }
 
   const listeners: Record<(typeof VIDEO_EVENTS)[number], () => void> = {
@@ -161,7 +166,8 @@ export function createPlayerOrchestrator(deps: PlayerDeps): PlayerOrchestrator {
   /** Apply a pure enforcement decision — the only place page commands fire. */
   function enforce(): void {
     const video = deps.getVideo()
-    if (video === undefined) return // legacy returns early without a video
+    // While another episode loads, the element still shows the old one.
+    if (video === undefined || ctx.loadingPartId !== null) return
     const state = ctx.state
     // A modal 試聴 overrides the underlying mode with the custom-test shape:
     // no playlist advance/retarget, and the preview range is the only target.
@@ -207,7 +213,7 @@ export function createPlayerOrchestrator(deps: PlayerDeps): PlayerOrchestrator {
       case "advance":
         ctx.lastActionAt = deps.now()
         sendCommand(ctx, { source: PAGE_MESSAGE_SOURCE, type: "PAUSE" })
-        void advancePlayback(ctx, 1)
+        void autoAdvance(ctx)
         return
       case "switch-item":
         ctx.lastActionAt = deps.now()
@@ -303,6 +309,7 @@ export function createPlayerOrchestrator(deps: PlayerDeps): PlayerOrchestrator {
   async function handleChapters(payload: ChaptersFound): Promise<void> {
     const partId = readPlayerUrlParams(deps.currentUrl()).partId
     const partIdChanged = ctx.partId !== partId
+    ctx.durationMs = payload.durationMs ?? null
     ctx.chapters = payload.chapters.map((chapter) => ({
       startMs: chapter.startMs,
       endMs: chapter.endMs,
@@ -319,6 +326,10 @@ export function createPlayerOrchestrator(deps: PlayerDeps): PlayerOrchestrator {
       }
     }
     attachVideo()
+    if (ctx.loadingPartId !== null && ctx.loadingPartId === partId) {
+      ctx.loadingPartId = null
+      await startLoadedItem(ctx)
+    }
     renderPlayerUi(ctx)
     // Chapters arrival = marker source change — refresh library ranges like
     // legacy handleChapters → updateSeekMarkers (content.js:1488).
@@ -401,8 +412,15 @@ export function createPlayerOrchestrator(deps: PlayerDeps): PlayerOrchestrator {
     handleChapters,
     handleCommand,
     handleDomMutation,
+    noteInteraction: () => {
+      ctx.lastInteractionAt = deps.now()
+    },
     handleStorageChange,
-    session: () => ({ partId: currentPartId(ctx), chapters: ctx.chapters }),
+    session: () => ({
+      partId: currentPartId(ctx),
+      chapters: ctx.chapters,
+      durationMs: ctx.durationMs,
+    }),
     customPreview: {
       begin: () => beginCustomPreview(ctx),
       updateDraft: (patch) => updateCustomDraft(ctx, patch),

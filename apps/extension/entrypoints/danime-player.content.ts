@@ -129,6 +129,10 @@ export default defineContentScript({
     }
     browser.runtime.onMessage.addListener(onRuntimeMessage)
 
+    const onInteraction = (): void => orchestrator.noteInteraction()
+    window.addEventListener("pointerdown", onInteraction, true)
+    window.addEventListener("keydown", onInteraction, true)
+
     const observer = new MutationObserver(() => {
       orchestrator.handleDomMutation()
       addMenu.refresh()
@@ -137,6 +141,8 @@ export default defineContentScript({
 
     const dispose = (): void => {
       observer.disconnect()
+      window.removeEventListener("pointerdown", onInteraction, true)
+      window.removeEventListener("keydown", onInteraction, true)
       unsubscribeStorage()
       disposeFocusGuard()
       window.removeEventListener("d-op-player-bridge", onBridgeEvent)

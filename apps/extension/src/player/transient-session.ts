@@ -119,25 +119,38 @@ export function playbackOwnedBy(state: TransientState, ownerToken: string): bool
   return state.playback?.ownerToken === ownerToken
 }
 
+const TRANSIENT_MAX_ATTEMPTS = 5
+
+function isConflict(reply: unknown): boolean {
+  return (
+    typeof reply === "object" &&
+    reply !== null &&
+    (reply as { readonly kind?: unknown }).kind === "transient-conflict"
+  )
+}
+
 /**
- * Read-modify-write helper shared by the background window manager (direct
- * driver) and content scripts (DOP_STORAGE_READ/WRITE_TRANSIENT round trip).
- * Every write preserves fields it does not own and bumps `generation`.
+ * Read-modify-write helper shared by the background window manager and content
+ * scripts (DOP_STORAGE_READ/WRITE_TRANSIENT round trip). Every write preserves
+ * fields it does not own and bumps `generation`; when another writer got there
+ * first the store answers transient-conflict and the mutation is replayed on
+ * the fresh state.
  */
 export async function mutateTransientState(
   read: () => Promise<TransientState>,
   write: (state: TransientState) => Promise<unknown>,
   mutate: (current: TransientState) => TransientState,
 ): Promise<TransientState> {
-  const current = await read()
-  const next = mutate(current)
-  const stamped: TransientState = {
-    ...next,
-    schemaVersion: 1,
-    generation: current.generation + 1,
+  for (let attempt = 1; ; attempt += 1) {
+    const current = await read()
+    const stamped: TransientState = {
+      ...mutate(current),
+      schemaVersion: 1,
+      generation: current.generation + 1,
+    }
+    if (!isConflict(await write(stamped))) return stamped
+    if (attempt === TRANSIENT_MAX_ATTEMPTS) throw new Error("transient state is contended")
   }
-  await write(stamped)
-  return stamped
 }
 
 export function withPlayback(

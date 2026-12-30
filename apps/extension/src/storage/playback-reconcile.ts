@@ -6,10 +6,14 @@
 // into a missing playlist; pointers that still resolve are kept untouched.
 // Resolution reuses the canonical restore rule (fromTransientPlayback) rather
 // than duplicating index/shuffle semantics.
-import type { LocalPlaylist } from "../../../../packages/shared/src/local-model"
-import { fromTransientPlayback, withPlayback } from "../player/transient-session"
+import type { LocalPlaylist, TransientPlayback } from "../../../../packages/shared/src/local-model"
+import {
+  fromTransientPlayback,
+  mutateTransientState,
+  withPlayback,
+} from "../player/transient-session"
 import type { StorageDriver } from "./driver"
-import { readTransientState, writeTransientState } from "./transient"
+import { createTransientStore } from "./transient"
 
 export type TransientReconcileOutcome = "cleared" | "kept" | "no-playback"
 
@@ -17,17 +21,18 @@ export async function reconcileTransientPlayback(
   driver: StorageDriver,
   playlists: readonly LocalPlaylist[],
 ): Promise<TransientReconcileOutcome> {
-  const current = await readTransientState(driver)
-  const playback = current.playback
-  if (playback === undefined) return "no-playback"
-  const playlist = playlists.find((candidate) => candidate.id === playback.playlistId)
-  if (playlist !== undefined && fromTransientPlayback(playback, playlist) !== null) {
-    return "kept"
+  const store = createTransientStore(driver)
+  const dangling = (playback: TransientPlayback): boolean => {
+    const playlist = playlists.find((candidate) => candidate.id === playback.playlistId)
+    return playlist === undefined || fromTransientPlayback(playback, playlist) === null
   }
-  await writeTransientState(driver, {
-    ...withPlayback(current, undefined),
-    schemaVersion: 1,
-    generation: current.generation + 1,
-  })
+  const { playback } = await store.read()
+  if (playback === undefined) return "no-playback"
+  if (!dangling(playback)) return "kept"
+  await mutateTransientState(store.read, store.write, (current) =>
+    current.playback !== undefined && dangling(current.playback)
+      ? withPlayback(current, undefined)
+      : current,
+  )
   return "cleared"
 }

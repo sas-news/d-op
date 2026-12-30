@@ -1,7 +1,8 @@
 import { defineContentScript } from "wxt/utils/define-content-script"
 import "../src/ui/store.css"
+import { partInfoUrl } from "../../../packages/shared/src/origins"
 import { STORE_DEBOUNCE_MS } from "../src/player/constants"
-import { createStorePage, fetchPartChapters, partInfoUrl } from "../src/ui/store-page"
+import { createStorePage, fetchPartChapters } from "../src/ui/store-page"
 
 export default defineContentScript({
   matches: [

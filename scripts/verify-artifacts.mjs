@@ -57,8 +57,8 @@ const REQUIRED_DATA_COLLECTION_OPTIONAL = [
 ]
 const REQUIRED_ICON_SIZES = ["16", "32", "48", "128"]
 // Files every bundle must carry beyond the manifest-referenced ones: the
-// main-world bridge scripts and the import confirmation window.
-const REQUIRED_EXTRA_FILES = ["danime-main.js", "danime-isolated-runtime.js", "import.html"]
+// main-world bridge script and the import confirmation window.
+const REQUIRED_EXTRA_FILES = ["danime-main.js", "import.html"]
 // Fixture/test/dev markers that must never appear in a production bundle.
 // (ws010105Data and d-op-player-bridge are REAL adapter strings — the fake
 // adapter is identified by __adapterFixture and the fixture origins only.)

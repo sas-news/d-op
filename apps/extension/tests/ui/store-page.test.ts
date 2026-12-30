@@ -1,11 +1,8 @@
 // @vitest-environment jsdom
+
 import { beforeEach, describe, expect, it } from "vitest"
-import {
-  createStorePage,
-  fetchPartChapters,
-  partInfoUrl,
-  type StorePageDeps,
-} from "../../src/ui/store-page"
+import { partInfoUrl } from "../../../../packages/shared/src/origins"
+import { createStorePage, fetchPartChapters, type StorePageDeps } from "../../src/ui/store-page"
 
 const WORK_HTML = `
   <h1>My Work</h1>

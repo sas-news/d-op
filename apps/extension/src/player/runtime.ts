@@ -8,6 +8,7 @@ import type {
   TransientPlayback,
   TransientState,
 } from "../../../../packages/shared/src/local-model"
+import type { NamedRange } from "../domain/range"
 import type { PublicLocalState } from "../storage/repository"
 import {
   NATIVE_SKIP_COOKIE,
@@ -73,7 +74,7 @@ export type ModalRequest = {
   readonly cancelOnBackdrop?: boolean
 }
 
-export type NamedRange = { readonly startMs: number; readonly endMs: number; readonly name: string }
+export type { NamedRange }
 
 export type CustomDraft = {
   readonly startMs: number | null
@@ -158,6 +159,8 @@ export type PlayerContext = {
   generation: number
   readonly ownerToken: string
   chapters: readonly EnforcedRange[] | null
+  /** Episode length reported with the chapters; null until they arrive. */
+  durationMs: number | null
   partId: string | null
   playlistName: string
   /** Same-partId playlist items for seek retargeting + markers (content.js:243-246). */
@@ -179,6 +182,10 @@ export type PlayerContext = {
   lastActionAt: number
   lastPrevClickAt: number
   advancing: boolean
+  /** Episode being loaded in place; enforcement waits until it arrives. */
+  loadingPartId: string | null
+  lastInteractionAt: number
+  resumeHeld: boolean
   originalSkipCookie: string | null
   attachedVideo: PlayerVideo | null
   disposed: boolean
@@ -191,6 +198,7 @@ export function createContext(deps: PlayerDeps): PlayerContext {
     generation: 1,
     ownerToken: deps.newOwnerToken(),
     chapters: null,
+    durationMs: null,
     partId: null,
     playlistName: "",
     sameVideoItems: [],
@@ -202,6 +210,9 @@ export function createContext(deps: PlayerDeps): PlayerContext {
     lastActionAt: 0,
     lastPrevClickAt: 0,
     advancing: false,
+    loadingPartId: null,
+    lastInteractionAt: deps.now(),
+    resumeHeld: false,
     originalSkipCookie: null,
     attachedVideo: null,
     disposed: false,
@@ -261,7 +272,15 @@ export function setNativeSkip(ctx: PlayerContext, enabled: boolean, blockAutoAdv
     sendCommand(ctx, { source: PAGE_MESSAGE_SOURCE, type: "BLOCK_AUTO_ADVANCE" })
 }
 
+/** Playing ranges must not move the account's resume position. */
+export function holdResumePoint(ctx: PlayerContext, active: boolean): void {
+  if (ctx.resumeHeld === active) return
+  ctx.resumeHeld = active
+  sendCommand(ctx, { source: PAGE_MESSAGE_SOURCE, type: "HOLD_RESUME_POINT", active })
+}
+
 export function resetNativeSkip(ctx: PlayerContext): void {
+  holdResumePoint(ctx, false)
   if (ctx.originalSkipCookie !== null) {
     ctx.deps.setCookie(NATIVE_SKIP_COOKIE, ctx.originalSkipCookie)
     ctx.originalSkipCookie = null
@@ -309,10 +328,10 @@ export async function setOpEdTransient(ctx: PlayerContext, active: boolean): Pro
 }
 
 /**
- * Port of seekToStartWhenReady (content.js:178-227): seek once metadata is
- * ready (or immediately when readyState>=1), retry while the landed position
- * is more than 0.5 s off, give up after 3 attempts or the 3000 ms deadline —
- * onReady always fires unless the generation went stale.
+ * Seek once metadata is ready (or immediately when readyState>=1) and retry
+ * while the landed position is more than 0.5 s off. There is no deadline on
+ * metadata: DRM setup can take many seconds, and starting playback early shows
+ * the wrong part of the episode. A stale generation drops the pending seek.
  */
 export function seekToStartWhenReady(
   ctx: PlayerContext,
@@ -350,13 +369,8 @@ export function seekToStartWhenReady(
   }
   const onMetadata = (): void => {
     video.removeEventListener("loadedmetadata", onMetadata)
-    ctx.deps.cancelTimer(metaFallback)
     doSeek()
   }
-  const metaFallback = ctx.deps.schedule(() => {
-    video.removeEventListener("loadedmetadata", onMetadata)
-    if (alive(ctx, generation)) onReady()
-  }, SEEK_READY_DEADLINE_MS)
   video.addEventListener("loadedmetadata", onMetadata)
 }
 
@@ -384,20 +398,12 @@ const EMPTY_BAR = {
  *  labeled like getSeekRanges (content.js:887-949). */
 export function playerUiSnapshot(ctx: PlayerContext): PlayerUiSnapshot {
   const state = ctx.state
-  const video = ctx.deps.getVideo()
-  const videoDurationMs =
-    video !== undefined &&
-    typeof video.duration === "number" &&
-    Number.isFinite(video.duration) &&
-    video.duration > 0
-      ? video.duration * 1000
-      : Number.POSITIVE_INFINITY
   const markers = computeSeekMarkers({
     mode: state.mode,
     state,
     chapters: ctx.chapters,
     libraryRanges: ctx.libraryRanges,
-    durationMs: videoDurationMs,
+    durationMs: ctx.durationMs,
   })
   const base = {
     skipUiHidden: state.mode !== "idle",
@@ -483,6 +489,7 @@ export async function stopPlayback(ctx: PlayerContext): Promise<void> {
   ctx.generation += 1
   resetNativeSkip(ctx)
   ctx.state = { mode: "idle" }
+  ctx.loadingPartId = null
   ctx.sameVideoItems = []
   ctx.playlistName = ""
   ctx.previewRange = null

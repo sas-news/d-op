@@ -1,10 +1,19 @@
-import type { Chapter } from "./chapter-parser"
+import { partInfoUrl } from "../../../../packages/shared/src/origins"
 
-// ws010105Data.duration is ABSENT on the live site (verified 2026-09-22) —
-// v1 tolerated it (`data.duration || null`) and used video.duration for the
-// naming heuristic, so the contract is: chapters array required, duration
-// derived from the <video> element when ready.
-type PlayerData = { readonly chapters?: readonly unknown[]; readonly partId?: unknown }
+// ws010105Data has no `duration` on the live site; the length is
+// `partMeasureSecond` (verified 2026-12-30). Contract: chapters array required,
+// length optional (domain/range.ts falls back to the last chapter end).
+type PlayerData = {
+  readonly chapters?: readonly unknown[]
+  readonly partId?: unknown
+  /** Episode length in seconds — present as soon as the chapters are. */
+  readonly partMeasureSecond?: unknown
+}
+type Chapter = {
+  readonly startMs: number
+  readonly endMs: number
+  readonly type?: string | undefined
+}
 type Player = {
   readonly jump?: unknown
   goNext?: unknown
@@ -21,11 +30,13 @@ type Video = {
   pause: () => void
 }
 type Timer = number
-type NativeMethod = (...args: readonly unknown[]) => unknown
+type NativeMethod = (this: unknown, ...args: readonly unknown[]) => unknown
 const MAX_TIME_MS = 86_400_000
 type AdapterOptions = {
   readonly getVc: () => unknown
   readonly getVideo: () => Video | undefined
+  readonly origin?: string
+  readonly now?: () => number
   readonly getNextButton?: () =>
     | { readonly disabled: boolean; readonly click: () => void }
     | undefined
@@ -35,7 +46,10 @@ type AdapterOptions = {
 export type AdapterResult =
   | { readonly kind: "ok" }
   | { readonly kind: "missing-player" }
-  | { readonly kind: "command-failed"; readonly command: "PLAY" | "PAUSE" | "SEEK" | "GO_NEXT" }
+  | {
+      readonly kind: "command-failed"
+      readonly command: "PLAY" | "PAUSE" | "SEEK" | "GO_NEXT" | "LOAD_PART"
+    }
   | { readonly kind: "disposed" }
 export type ChapterResult =
   | {
@@ -56,6 +70,19 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null
 }
 
+/** Stopping d-OP and closing the window happen back to back; a report sent in
+ *  between is still about the OP, not about real viewing. */
+const RESUME_RELEASE_GRACE_MS = 15_000
+
+/** Resume position from the untouched API response. ws010105Data.resumePoint is
+ *  no good: the native player zeroes it when it moves to a next episode. */
+function serverResumeSeconds(player: Record<string, unknown>): number {
+  const response = player["ws010105Response"]
+  const data = record(response) ? response["data"] : undefined
+  const milliseconds = record(data) ? Number(data["resumePoint"]) : 0
+  return Number.isFinite(milliseconds) && milliseconds > 0 ? milliseconds / 1000 : 0
+}
+
 export function createDAnimeAdapter(options: AdapterOptions) {
   const timers = new Set<Timer>()
   const setTimer = options.setTimer ?? ((callback, ms) => window.setTimeout(callback, ms))
@@ -64,15 +91,29 @@ export function createDAnimeAdapter(options: AdapterOptions) {
   let originalGoNext: ((...args: readonly unknown[]) => unknown) | undefined
   let originalProcEnded: ((...args: readonly unknown[]) => unknown) | undefined
   let hookedPlayer: Player | undefined
+  let resumeHeld = false
+  let resumeReleasedAt = Number.NEGATIVE_INFINITY
+  let restoreResume: (() => void) | undefined
+  const now = options.now ?? (() => Date.now())
 
   function readChapters(): ChapterResult {
     if (disposed) return { kind: "disposed" }
     const player = options.getVc()
     if (!record(player) || !record(player["ws010105Data"])) return { kind: "unavailable" }
     const data = player["ws010105Data"] as PlayerData
-    if (!Array.isArray(data["chapters"])) return { kind: "unavailable" }
+    const rawPartId = data["partId"]
+    const partId =
+      typeof rawPartId === "string" && rawPartId !== ""
+        ? rawPartId
+        : typeof rawPartId === "number" && Number.isFinite(rawPartId)
+          ? String(rawPartId)
+          : undefined
+    // Some episodes carry no chapters at all. With a partId the data is loaded
+    // and simply has none — custom ranges must still play there.
+    const source = data["chapters"] ?? (partId === undefined ? undefined : [])
+    if (!Array.isArray(source)) return { kind: "unavailable" }
     const chapters: Chapter[] = []
-    for (const item of data["chapters"]) {
+    for (const item of source) {
       if (!record(item)) return { kind: "unavailable" }
       const start = item["start"]
       const end = item["end"]
@@ -92,22 +133,9 @@ export function createDAnimeAdapter(options: AdapterOptions) {
         type: typeof type === "string" ? type : undefined,
       })
     }
-    // Naming heuristic duration comes from the video element, exactly like
-    // v1 (video.duration seconds -> ms). Not ready yet -> absent; consumers
-    // re-read live video.duration anyway.
-    const video = options.getVideo()
-    const videoDuration = video?.duration
+    const seconds = Number(data["partMeasureSecond"])
     const durationMs =
-      typeof videoDuration === "number" && Number.isFinite(videoDuration) && videoDuration > 0
-        ? Math.round(videoDuration * 1000)
-        : undefined
-    const rawPartId = data["partId"]
-    const partId =
-      typeof rawPartId === "string"
-        ? rawPartId
-        : typeof rawPartId === "number" && Number.isFinite(rawPartId)
-          ? String(rawPartId)
-          : undefined
+      Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds * 1000) : undefined
     return { kind: "ready", chapters, durationMs, partId }
   }
 
@@ -209,11 +237,65 @@ export function createDAnimeAdapter(options: AdapterOptions) {
     }
   }
 
+  /**
+   * Load another episode in the running player. The native "next episode" path
+   * reads its target from ws010105Data.nextContentInfoUri, so pointing that at
+   * any episode switches without a page reload — autoplay permission and
+   * fullscreen survive (verified live 2026-12-30).
+   */
+  function loadPart(partId: string): AdapterResult {
+    if (disposed) return { kind: "disposed" }
+    const player = options.getVc()
+    if (!record(player) || !record(player["ws010105Data"])) return { kind: "missing-player" }
+    // goNext is a no-op while auto-advance is blocked — use the real one.
+    const goNextNative =
+      hookedPlayer === player && originalGoNext ? originalGoNext : player["goNext"]
+    if (!isNativeMethod(goNextNative)) return { kind: "missing-player" }
+    try {
+      player["ws010105Data"]["nextContentInfoUri"] = partInfoUrl(options.origin ?? "", partId)
+      goNextNative.call(player)
+      return { kind: "ok" }
+    } catch {
+      return { kind: "command-failed", command: "LOAD_PART" }
+    }
+  }
+
+  /**
+   * Keep the account's resume position while d-OP plays ranges. The native
+   * reports (start, pause, every 5 min, unload) still go out unchanged except
+   * for the position, which stays the one the server returned for the episode.
+   */
+  function holdResumePoint(active: boolean): AdapterResult {
+    if (disposed) return { kind: "disposed" }
+    if (resumeHeld && !active) resumeReleasedAt = now()
+    resumeHeld = active
+    const player = options.getVc()
+    if (!record(player)) return { kind: "missing-player" }
+    if (restoreResume !== undefined) return { kind: "ok" }
+    const original = player["updateResumePoint"]
+    if (!isNativeMethod(original)) return { kind: "missing-player" }
+    player["updateResumePoint"] = function (this: unknown, infoType: unknown, ...rest: unknown[]) {
+      const [position, ...others] = rest
+      const holding = resumeHeld || now() - resumeReleasedAt < RESUME_RELEASE_GRACE_MS
+      return original.call(
+        this,
+        infoType,
+        holding ? serverResumeSeconds(player) : position,
+        ...others,
+      )
+    }
+    restoreResume = () => {
+      player["updateResumePoint"] = original
+    }
+    return { kind: "ok" }
+  }
+
   function dispose(): AdapterResult {
     if (disposed) return { kind: "disposed" }
     disposed = true
     for (const timer of timers) clearTimer(timer)
     timers.clear()
+    restoreResume?.()
     if (hookedPlayer) {
       if (originalGoNext) hookedPlayer["goNext"] = originalGoNext
       if (originalProcEnded) hookedPlayer["procEndedEvent"] = originalProcEnded
@@ -228,6 +310,8 @@ export function createDAnimeAdapter(options: AdapterOptions) {
     pause,
     setAutoAdvanceBlocked,
     goNext,
+    loadPart,
+    holdResumePoint,
     dispose,
     schedule: (callback: () => void, ms: number) => {
       if (!disposed) {
