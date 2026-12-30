@@ -21,7 +21,7 @@ dアニメストアの動画から OP/ED のみを抽出して再生するブラ
 <p align="center">
   <img src="assets/store-image1.png" alt="作品のOP/EDだけを連続再生" width="32%">
   <img src="assets/store-image2.png" alt="好きなOP/EDをプレイリストに保存" width="32%">
-  <img src="assets/store-image3.png" alt="お気に入りのシーンも切り出せる" width="32%">
+  <img src="assets/store-image3.png" alt="好きなシーンだけの再生も" width="32%">
   <img src="assets/store-image4.png" alt="プレイリストをまとめて管理" width="32%">
   <img src="assets/store-image5.png" alt="プレイリストをURLで共有" width="32%">
 </p>
