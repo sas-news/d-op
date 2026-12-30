@@ -5,6 +5,7 @@
 
 import type { LocalPlaylist } from "../../../../packages/shared/src/local-model"
 import { itemMatchesFilter, normalizeFilterQuery } from "./filter"
+import type { PartThumbs } from "./part-thumbs"
 import type { PopupDeps } from "./popup"
 import type { PopupActions } from "./popup-actions"
 import { itemRowTexts, shuffleIcon } from "./popup-rows"
@@ -13,6 +14,7 @@ export type PickerContext = {
   readonly doc: Document
   readonly deps: Pick<PopupDeps, "openOptionsPage">
   readonly actions: PopupActions
+  readonly thumbs: PartThumbs
   readonly render: () => void
 }
 
@@ -21,7 +23,7 @@ export type PlaylistPicker = {
 }
 
 export function createPlaylistPicker(ctx: PickerContext): PlaylistPicker {
-  const { doc, deps, actions, render } = ctx
+  const { doc, deps, actions, thumbs, render } = ctx
   let expandedPlaylistId: string | null = null
   let activeFilter = ""
 
@@ -152,7 +154,11 @@ export function createPlaylistPicker(ctx: PickerContext): PlaylistPicker {
               timeEl.textContent = texts.time
               metaEl.appendChild(timeEl)
             }
-            row.append(titleEl, subEl, metaEl)
+            const text = doc.createElement("div")
+            text.className = "item-text"
+            text.append(titleEl, subEl, metaEl)
+            const picture = thumbs.slot(doc, item.partId)
+            row.append(...(picture === null ? [] : [picture]), text)
             row.addEventListener("click", (event) => {
               event.stopPropagation()
               void actions.startItem(playlist, index).then(render)
@@ -164,6 +170,7 @@ export function createPlaylistPicker(ctx: PickerContext): PlaylistPicker {
       }
       list.appendChild(card)
     }
+    void thumbs.hydrate(list)
   }
 
   return { renderPlaylistList }

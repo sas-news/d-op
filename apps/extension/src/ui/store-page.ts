@@ -1,20 +1,17 @@
 // Work/episode-list page decorator — ports content-store.js (legacy lines
-// 1-203). Adds an 'OP/ED' button to each .itemModule; click fetches the
-// player document, parses embedded chapter JSON (same regex contract —
-// "chapters":[...] and "duration":N), and shows a range menu of type==='none'
-// chapters named by guessRangeName. When the fetch fails or yields no
+// 1-203). Adds an 'OP/ED' button to each .itemModule; click fetches that
+// one episode's chapters from the player API (WS010105, the JSON the native
+// player loads itself) and shows a range menu of type==='none'
+// chapters named by domain/range. When the fetch fails or yields no
 // chapters, the menu falls back to opening the player at dopRangeIndex=0 —
 // the player page then applies its own chapter flow (first-range fallback).
 // Dynamic items are decorated via a debounced MutationObserver; each item is
 // marked once (data-dop-decorated) so observer ticks never rebuild the page.
-import { PLAYBACK_URL_PATH } from "../../../../packages/shared/src/limits"
-import { guessRangeName } from "../domain/range"
-import {
-  captureFocusOrigin,
-  focusablesIn,
-  restoreFocusOrigin,
-  trapTabKey,
-} from "../player/focus-trap"
+import { PLAYBACK_URL_PATH } from "../../../../packages/shared/src/origins"
+import { nameSkipRanges } from "../domain/range"
+import { focusablesIn } from "../player/focus-trap"
+import type { ModalHost } from "../player/modal"
+import { readBulkWork } from "./bulk-add"
 import { decodeHtmlEntities, formatSec } from "./format"
 
 export type StoreChapter = {
@@ -29,11 +26,16 @@ export type ChapterFetchResult = {
 } | null
 
 export type StorePageDeps = {
-  /** Fetch + parse the player document for this partId (isolated fetch). */
+  /** Fetch this partId's chapters from the player API (isolated fetch). */
   readonly fetchChapters: (partId: string) => Promise<ChapterFetchResult>
   /** Send the validated REQUEST_PLAYER message (background window manager). */
   readonly requestPlayer: (url: string) => Promise<unknown>
   readonly origin: () => string
+  readonly modal: ModalHost
+  readonly bulkAdd: () => Promise<void>
+  /** Around every player-API call: it writes the viewing history. */
+  readonly beforeOpen: (partIds: readonly string[]) => Promise<void>
+  readonly afterOpen: (partId: string) => Promise<unknown>
   readonly schedule: (callback: () => void, ms: number) => unknown
   readonly cancelTimer: (timer: unknown) => void
   readonly debounceMs: number
@@ -66,7 +68,7 @@ export function createStorePage(doc: Document, deps: StorePageDeps): StorePage {
   let disposed = false
 
   function findWorkTitle(): string {
-    return doc.querySelector("h1")?.textContent?.trim() ?? ""
+    return readBulkWork(doc).title
   }
 
   function findEpisodeTitle(element: Element): string {
@@ -110,10 +112,10 @@ export function createStorePage(doc: Document, deps: StorePageDeps): StorePage {
     anchor: HTMLElement,
   ): void {
     closeMenu()
-    const none = chapters
-      .filter((chapter) => chapter.type === "none")
-      .slice()
-      .sort((a, b) => a.start - b.start)
+    const ranges = nameSkipRanges(
+      chapters.map(({ start, end, type }) => ({ startMs: start, endMs: end, type })),
+      durationMs,
+    )
 
     const el = doc.createElement("div")
     el.id = "d-op-store-range-menu"
@@ -123,7 +125,7 @@ export function createStorePage(doc: Document, deps: StorePageDeps): StorePage {
     el.setAttribute("role", "menu")
     el.setAttribute("aria-label", "スキップ区間")
 
-    if (none.length === 0) {
+    if (ranges.length === 0) {
       const row = doc.createElement("button")
       row.type = "button"
       row.className = "d-op-store-range-item d-op-store-range-disabled"
@@ -132,18 +134,12 @@ export function createStorePage(doc: Document, deps: StorePageDeps): StorePage {
       row.disabled = true
       el.appendChild(row)
     } else {
-      for (const [index, chapter] of none.entries()) {
-        const name = guessRangeName({
-          range: { start: chapter.start, end: chapter.end },
-          index,
-          total: none.length,
-          durationMs: durationMs ?? Number.POSITIVE_INFINITY,
-        })
+      for (const [index, range] of ranges.entries()) {
         const row = doc.createElement("button")
         row.type = "button"
         row.className = "d-op-store-range-item"
         row.setAttribute("role", "menuitem")
-        row.textContent = `${name} (${formatSec(chapter.start)}-${formatSec(chapter.end)})`
+        row.textContent = `${range.name} (${formatSec(range.startMs)}-${formatSec(range.endMs)})`
         row.addEventListener("click", (event) => {
           event.stopPropagation()
           closeMenu()
@@ -195,57 +191,42 @@ export function createStorePage(doc: Document, deps: StorePageDeps): StorePage {
     ;(focusablesIn(el)[0] ?? el).focus()
   }
 
-  /** Custom error modal — never native alert/confirm (styles-store.css
-   *  parity: #d-op-store-modal). Task 24: real dialog semantics — labelled,
-   *  Tab-trapped, and focus returns to the element that had it on open. */
-  function showError(message: string): Promise<null> {
-    return new Promise<null>((resolve) => {
-      doc.getElementById("d-op-store-modal")?.remove()
-      const focusOrigin = captureFocusOrigin(doc)
-      const modal = doc.createElement("div")
-      modal.id = "d-op-store-modal"
-      modal.className = "d-op-store-modal"
-      const panel = doc.createElement("div")
-      panel.className = "d-op-store-modal-panel"
-      panel.setAttribute("role", "dialog")
-      panel.setAttribute("aria-modal", "true")
-      panel.setAttribute("aria-labelledby", "d-op-store-modal-title")
-      panel.tabIndex = -1
-      const title = doc.createElement("h3")
-      title.id = "d-op-store-modal-title"
-      title.textContent = "エラー"
-      const body = doc.createElement("p")
-      body.textContent = message
-      const footer = doc.createElement("div")
-      footer.className = "d-op-store-modal-footer"
-      const ok = doc.createElement("button")
-      ok.type = "button"
-      ok.textContent = "OK"
-      const close = (): void => {
-        modal.remove()
-        doc.removeEventListener("keydown", onKey)
-        resolve(null)
-        restoreFocusOrigin(focusOrigin)
-      }
-      const onKey = (event: KeyboardEvent): void => {
-        if (event.key === "Escape") {
-          event.stopPropagation()
-          close()
-          return
-        }
-        trapTabKey(panel, event)
-      }
-      ok.addEventListener("click", close)
-      doc.addEventListener("keydown", onKey)
-      footer.appendChild(ok)
-      panel.append(title, body, footer)
-      modal.appendChild(panel)
-      modal.addEventListener("click", (event) => {
-        if (event.target === modal) close()
-      })
-      ;(doc.body ?? doc.documentElement).appendChild(modal)
-      ok.focus()
+  async function showError(message: string): Promise<void> {
+    await deps.modal.show({
+      title: "エラー",
+      body: message,
+      buttons: [{ label: "OK", value: "ok", primary: true }],
     })
+  }
+
+  /** One "まとめて追加" button above the episode list. */
+  function addBulkButton(): void {
+    if (doc.querySelector(".d-op-bulk-bar") !== null) return
+    const episodes = readBulkWork(doc).episodes
+    const first = doc.querySelector<HTMLElement>(".itemModule[data-dop-decorated]")
+    if (episodes.length < 2 || first === null) return
+    const bar = doc.createElement("div")
+    bar.className = "d-op-bulk-bar"
+    const button = doc.createElement("button")
+    button.type = "button"
+    button.className = "d-op-bulk-btn"
+    button.textContent = "OP/EDをまとめて追加"
+    button.addEventListener("click", () => {
+      if (button.disabled) return
+      button.disabled = true
+      void deps
+        .bulkAdd()
+        .catch(async (error: unknown) => {
+          deps.log?.("bulk-add-failed", error)
+          await showError("まとめて追加できませんでした。")
+        })
+        .finally(() => {
+          button.disabled = false
+        })
+    })
+    bar.appendChild(button)
+    const list = first.closest(".itemWrapper") ?? first
+    list.before(bar)
   }
 
   /** Decorate every undecorated .itemModule — idempotent via
@@ -277,8 +258,10 @@ export function createStorePage(doc: Document, deps: StorePageDeps): StorePage {
         button.classList.add("d-op-store-btn-loading")
         void (async () => {
           try {
+            await deps.beforeOpen([partId])
             const data = await deps.fetchChapters(partId)
             if (disposed) return
+            if (data !== null) void deps.afterOpen(partId)
             if (data !== null && data.chapters.length > 0) {
               showRangeMenu(item, data.chapters, data.durationMs, episodeTitle, button)
             } else {
@@ -299,6 +282,7 @@ export function createStorePage(doc: Document, deps: StorePageDeps): StorePage {
       item.appendChild(controls)
       item.dataset["dopDecorated"] = "true"
     }
+    addBulkButton()
   }
 
   function scheduleDecorate(): void {
@@ -323,7 +307,8 @@ export function createStorePage(doc: Document, deps: StorePageDeps): StorePage {
       if (decorateTimer !== undefined) deps.cancelTimer(decorateTimer)
       decorateTimer = undefined
       closeMenu()
-      doc.getElementById("d-op-store-modal")?.remove()
+      deps.modal.dispose()
+      doc.querySelector(".d-op-bulk-bar")?.remove()
       for (const item of doc.querySelectorAll<HTMLElement>(".itemModule[data-dop-decorated]")) {
         item.querySelector(".d-op-store-controls")?.remove()
         delete item.dataset["dopDecorated"]
@@ -332,13 +317,15 @@ export function createStorePage(doc: Document, deps: StorePageDeps): StorePage {
   }
 }
 
-/**
- * Legacy chapter fetch: GET the player document and regex out the embedded
- * `"chapters":[…]` array + `"duration":N` (content-store.js:21-40). The regex
- * contract is deliberately unchanged — if d-Anime alters the markup the
- * caller falls back to the first-range open.
- */
-export async function fetchChapterDocument(options: {
+/** Fetch one episode's chapters from the player API. Requires the user's own
+ *  d-Anime session; any failure (logged out, not viewable, shape change)
+ *  returns null so the caller falls back to opening the player directly.
+ *
+ *  The server records a viewing-history entry for every call, exactly as
+ *  opening the player does — call it ONLY for an episode the user clicked,
+ *  never to prefetch a list. The response also carries playback keys: read
+ *  the chapter fields and drop the rest, never log or store the payload. */
+export async function fetchPartChapters(options: {
   readonly url: string
   readonly fetchImpl?: typeof fetch
 }): Promise<ChapterFetchResult> {
@@ -346,13 +333,14 @@ export async function fetchChapterDocument(options: {
     const fetchImpl = options.fetchImpl ?? fetch
     const response = await fetchImpl(options.url, { credentials: "same-origin" })
     if (!response.ok) return null
-    const text = await response.text()
-    const chapterMatch = text.match(/"chapters"\s*:\s*(\[[^\]]*\])/)
-    if (chapterMatch === null || chapterMatch[1] === undefined) return null
-    const parsed: unknown = JSON.parse(chapterMatch[1])
-    if (!Array.isArray(parsed)) return null
+    const body = (await response.json()) as {
+      readonly resultCd?: unknown
+      readonly data?: { readonly chapters?: unknown; readonly partMeasureSecond?: unknown } | null
+    } | null
+    const data = body?.data
+    if (body?.resultCd !== "00" || !Array.isArray(data?.chapters)) return null
     const chapters: StoreChapter[] = []
-    for (const entry of parsed) {
+    for (const entry of data.chapters as readonly unknown[]) {
       if (typeof entry !== "object" || entry === null) continue
       const record = entry as Record<string, unknown>
       if (typeof record["start"] !== "number" || typeof record["end"] !== "number") continue
@@ -362,10 +350,14 @@ export async function fetchChapterDocument(options: {
         type: typeof record["type"] === "string" ? record["type"] : undefined,
       })
     }
-    const durationMatch = text.match(/"duration"\s*:\s*(\d+)/)
+    // Chapters cover the whole episode, so the last end stands in for a
+    // missing length — ED naming needs a duration.
+    const seconds = Number(data.partMeasureSecond)
     const durationMs =
-      durationMatch?.[1] !== undefined ? Number.parseInt(durationMatch[1], 10) : null
-    return { chapters, durationMs: Number.isSafeInteger(durationMs) ? durationMs : null }
+      Number.isFinite(seconds) && seconds > 0
+        ? seconds * 1000
+        : chapters.reduce((max, chapter) => Math.max(max, chapter.end), 0)
+    return { chapters, durationMs: durationMs > 0 ? durationMs : null }
   } catch {
     return null
   }

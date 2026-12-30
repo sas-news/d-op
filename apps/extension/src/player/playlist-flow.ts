@@ -8,11 +8,13 @@
 import { PAGE_MESSAGE_SOURCE } from "../../../../packages/shared/src/bridge"
 import type { LocalItem, LocalPlaylist } from "../../../../packages/shared/src/local-model"
 import { navigate, type Playback, reconcileShuffleOrder, startNavigation } from "../domain/index"
+import { IDLE_CONFIRM_MS, LOAD_PART_TIMEOUT_MS } from "./constants"
 import { decidePreviousClick } from "./enforcement"
 import {
   alive,
   armPlaybackStart,
   currentPartId,
+  holdResumePoint,
   type PlayerContext,
   persistPlayback,
   renderPlayerUi,
@@ -120,6 +122,7 @@ export async function startPlaylistItem(
   armPlaybackStart(ctx, options.sameEpisode)
   await persistQuietly(ctx, playlist)
   setNativeSkip(ctx, false)
+  holdResumePoint(ctx, true)
   renderPlayerUi(ctx)
   const startMs = item.range?.start ?? 0
   if (!options.sameEpisode) sendCommand(ctx, { source: PAGE_MESSAGE_SOURCE, type: "PAUSE" })
@@ -128,7 +131,32 @@ export async function startPlaylistItem(
   )
 }
 
-/** Same partId switches in place; anything else navigates (content.js:273-282). */
+/** The running player can load `item` itself: it is up (chapters arrived) and
+ *  the item lives on this page's origin. */
+function canLoadInPage(ctx: PlayerContext, url: string): boolean {
+  return (
+    ctx.chapters !== null && URL.parse(url)?.origin === URL.parse(ctx.deps.currentUrl())?.origin
+  )
+}
+
+/** The episode requested through LOAD_PART arrived — start its range. */
+export async function startLoadedItem(ctx: PlayerContext): Promise<void> {
+  if (ctx.state.mode !== "playlist") return
+  const { playlistId, item } = ctx.state.playback
+  const generation = ctx.generation
+  const playlist = await findPlaylist(ctx, playlistId)
+  if (!alive(ctx, generation)) return
+  if (playlist !== undefined) refreshSameVideoItems(ctx, playlist)
+  armPlaybackStart(ctx, false)
+  setNativeSkip(ctx, false)
+  renderPlayerUi(ctx)
+  seekToStartWhenReady(ctx, item.range?.start ?? 0, () =>
+    sendCommand(ctx, { source: PAGE_MESSAGE_SOURCE, type: "PLAY" }),
+  )
+}
+
+/** Same episode seeks; another episode loads in the running player, or by page
+ *  navigation when the player cannot do it. */
 export async function playResolvedItem(
   ctx: PlayerContext,
   playlist: LocalPlaylist,
@@ -149,16 +177,31 @@ export async function playResolvedItem(
     )
     return
   }
-  // Cross-episode: persist order first so the next page restores it
-  // (content.js:317-327), then hand the URL to the background singleton.
+  // Persist the order first: a page navigation restores it from there.
   ctx.generation += 1
   ctx.previewRange = null
   ctx.state = { mode: "playlist", playback }
-  renderPlayerUi(ctx)
-  await persistQuietly(ctx, playlist)
   const realIndex = playlist.items.findIndex((candidate) => candidate.id === item.id)
   const url = buildPlaylistItemUrl(itemPlaybackUrl(item), playlist.id, Math.max(0, realIndex))
-  await ctx.deps.requestPlayer(url)
+  const inPage = canLoadInPage(ctx, url)
+  ctx.loadingPartId = inPage ? item.partId : null
+  renderPlayerUi(ctx)
+  const generation = ctx.generation
+  await persistQuietly(ctx, playlist)
+  if (!alive(ctx, generation)) return
+  if (!inPage) {
+    await ctx.deps.requestPlayer(url)
+    return
+  }
+  await ctx.deps.beforeOpenPart?.(item.partId)
+  if (!alive(ctx, generation)) return
+  holdResumePoint(ctx, true)
+  sendCommand(ctx, { source: PAGE_MESSAGE_SOURCE, type: "LOAD_PART", partId: item.partId })
+  ctx.deps.schedule(() => {
+    if (!alive(ctx, generation) || ctx.loadingPartId !== item.partId) return
+    ctx.loadingPartId = null
+    void ctx.deps.requestPlayer(url)
+  }, LOAD_PART_TIMEOUT_MS)
 }
 
 /** advancePlayback (content.js:284-315) with the advancing mutex preserved. */
@@ -210,6 +253,33 @@ export async function advancePlayback(ctx: PlayerContext, direction: 1 | -1): Pr
   } finally {
     ctx.advancing = false
   }
+}
+
+/** Advance because a range ended. After hours without any input, ask first —
+ *  the native player stops there too, and d-OP bypasses its check. */
+export async function autoAdvance(ctx: PlayerContext): Promise<void> {
+  if (ctx.state.mode !== "playlist" || ctx.advancing) return
+  if (ctx.deps.now() - ctx.lastInteractionAt > IDLE_CONFIRM_MS) {
+    const generation = ctx.generation
+    ctx.advancing = true
+    sendCommand(ctx, { source: PAGE_MESSAGE_SOURCE, type: "PAUSE" })
+    const value = await ctx.deps.showModal({
+      title: "まだ見ていますか？",
+      body: "しばらく操作がなかったため、連続再生を止めました。",
+      buttons: [
+        { label: "終了", value: "stop" },
+        { label: "続ける", value: "continue", primary: true },
+      ],
+    })
+    ctx.advancing = false
+    if (!alive(ctx, generation)) return
+    ctx.lastInteractionAt = ctx.deps.now()
+    if (value !== "continue") {
+      await stopPlayback(ctx)
+      return
+    }
+  }
+  await advancePlayback(ctx, 1)
 }
 
 /** End-of-playlist modal (content.js:330-350): restart / stay / clear. */

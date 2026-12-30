@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
+import { mutateTransientState } from "../../src/player/transient-session"
 import { InMemoryStorageDriver } from "../../src/storage/driver"
 import {
+  createTransientStore,
   emptyTransientState,
   readTransientState,
   writeTransientState,
@@ -39,5 +41,30 @@ describe("transient storage envelope", () => {
 
     // Then: ownership remains explicit and typed.
     await expect(readTransientState(driver)).resolves.toEqual(transient)
+  })
+
+  it("keeps both writers' fields when two surfaces mutate at once", async () => {
+    // Given: two store handles on one driver, like a content script and the
+    // window manager. When: both read the same generation, then both write.
+    const driver = new InMemoryStorageDriver()
+    const [page, background] = [createTransientStore(driver), createTransientStore(driver)]
+    const ownerToken = "00000000-0000-4000-8000-000000000088"
+    await Promise.all([
+      mutateTransientState(page.read, page.write, (current) => ({
+        ...current,
+        opedMode: { active: true, updatedAt: 1 },
+      })),
+      mutateTransientState(background.read, background.write, (current) => ({
+        ...current,
+        playerWindow: { windowId: 1, ownerToken, ownerGeneration: 1 },
+      })),
+    ])
+
+    // Then: neither update is lost.
+    expect(await readTransientState(driver)).toMatchObject({
+      generation: 2,
+      opedMode: { active: true },
+      playerWindow: { windowId: 1 },
+    })
   })
 })

@@ -1,0 +1,237 @@
+/* The shared dialog (modal.ts), used on player and work pages. Needs the
+ * --dop-* tokens from player.css or store.css. */
+
+/* --- Custom modal (styles.css:188-273) — never alert/confirm/prompt ------- */
+
+.d-op-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(10, 10, 12, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2147483647;
+  font-family: var(--dop-font);
+  animation: dop-modal-in var(--dop-transition-base) ease-out;
+}
+
+@keyframes dop-modal-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.d-op-modal-panel {
+  background: var(--dop-bg-panel);
+  border-radius: var(--dop-radius-lg);
+  padding: var(--dop-space-7);
+  /* Narrow windows: cap the min-width so the panel never overflows (task 24). */
+  min-width: min(320px, calc(100vw - 32px));
+  max-width: 90vw;
+  max-height: 80vh;
+  overflow-y: auto;
+  color: var(--dop-text-primary);
+  border: 1px solid var(--dop-border);
+  animation: dop-panel-in var(--dop-transition-base) ease-out;
+}
+
+@keyframes dop-panel-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.d-op-modal-panel h3 {
+  margin: 0 0 var(--dop-space-5);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.d-op-modal-body {
+  margin-bottom: var(--dop-space-5);
+  color: var(--dop-text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  /* Long unbroken strings (200-char CJK titles in confirm prompts) wrap
+     instead of forcing the panel wider than the viewport. */
+  overflow-wrap: anywhere;
+}
+
+.d-op-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--dop-space-4);
+  /* Narrow panels wrap buttons onto a second line instead of clipping. */
+  flex-wrap: wrap;
+}
+
+.d-op-modal-footer button {
+  padding: var(--dop-space-4) var(--dop-space-6);
+  border: 1px solid var(--dop-border-strong);
+  border-radius: var(--dop-radius-sm);
+  background: transparent;
+  color: var(--dop-text-primary);
+  cursor: pointer;
+  font-family: var(--dop-font);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background var(--dop-transition-fast), border-color var(--dop-transition-fast);
+}
+
+.d-op-modal-footer button:hover {
+  background: var(--dop-bg-elevated);
+}
+
+.d-op-modal-footer button.primary {
+  background: var(--dop-accent);
+  border-color: var(--dop-accent);
+  color: #fff;
+}
+
+.d-op-modal-footer button.primary:hover {
+  background: var(--dop-accent-hover);
+  border-color: var(--dop-accent-hover);
+}
+
+/* --- Playlist picker modal list (styles.css:274-329) ---------------------- */
+
+.d-op-modal-playlist-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dop-space-3);
+  margin-bottom: var(--dop-space-5);
+}
+
+.d-op-modal-playlist-item {
+  padding: var(--dop-space-5);
+  border: 1px solid var(--dop-border);
+  border-radius: var(--dop-radius-md);
+  background: var(--dop-bg-elevated);
+  color: var(--dop-text-primary);
+  text-align: left;
+  /* Long playlist names wrap inside the dialog (task 24). */
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  font-family: var(--dop-font);
+  font-size: 14px;
+  transition: background var(--dop-transition-fast), border-color var(--dop-transition-fast);
+}
+
+.d-op-modal-playlist-item:hover {
+  background: var(--dop-accent-subtle);
+  border-color: var(--dop-accent);
+}
+
+.d-op-modal-playlist-item.selected {
+  background: rgba(230, 0, 18, 0.25);
+  border-color: var(--dop-accent);
+  border-left: 3px solid var(--dop-accent);
+  padding-left: calc(var(--dop-space-5) - 2px);
+}
+
+.d-op-modal-playlist-item.selected::after {
+  content: '✓';
+  float: right;
+  color: var(--dop-accent-text);
+  font-weight: bold;
+}
+
+.d-op-modal-playlist-empty {
+  color: var(--dop-text-tertiary);
+  font-size: 13px;
+  padding: var(--dop-space-3) 0;
+}
+
+.d-op-modal-new-row input {
+  width: 100%;
+  padding: var(--dop-space-4) var(--dop-space-5);
+  border: 1px solid var(--dop-border-strong);
+  border-radius: var(--dop-radius-sm);
+  background: var(--dop-bg-elevated);
+  color: var(--dop-text-primary);
+  font-family: var(--dop-font);
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+.d-op-modal-new-row input:focus {
+  border-color: var(--dop-accent);
+  box-shadow: 0 0 0 3px var(--dop-accent-subtle);
+  outline: none;
+}
+
+.d-op-modal-name-row {
+  margin-top: 10px;
+}
+
+.d-op-modal-footer button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.d-op-modal-footer button.primary:disabled {
+  background: var(--dop-accent);
+  border-color: var(--dop-accent);
+}
+
+.d-op-modal-range {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--dop-space-3);
+  margin-bottom: var(--dop-space-5);
+  padding: var(--dop-space-3) var(--dop-space-4);
+  border: 1px solid var(--dop-border);
+  border-radius: var(--dop-radius-md);
+  background: var(--dop-bg-elevated);
+}
+
+.d-op-modal-range-edge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--dop-space-2);
+}
+
+.d-op-modal-range-value {
+  color: var(--dop-text-primary);
+  font-family: var(--dop-font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.d-op-modal-range-sep {
+  color: var(--dop-text-tertiary);
+  font-family: var(--dop-font-mono);
+  font-size: 13px;
+}
+
+.d-op-modal-range-test {
+  margin-left: auto;
+  padding: var(--dop-space-3) var(--dop-space-5);
+  border: 1px solid var(--dop-accent);
+  border-radius: var(--dop-radius-sm);
+  background: var(--dop-bg-panel);
+  color: var(--dop-accent-text);
+  font-family: var(--dop-font);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.d-op-modal-range-test:hover {
+  background: var(--dop-accent-subtle);
+}
+
+.d-op-modal-range-error {
+  flex-basis: 100%;
+  color: var(--dop-danger);
+  font-size: 12px;
+}
+
+.d-op-modal-range-error[hidden] {
+  display: none;
+}

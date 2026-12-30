@@ -42,6 +42,7 @@ function makeDeps(): Harness {
         { startMs: 0, endMs: 90_000, type: "none" },
         { startMs: 1_320_000, endMs: 1_410_000, type: "none" },
       ],
+      durationMs: 1_420_000 as number | null,
     } satisfies AddMenuSession,
   }
   const state = {

@@ -24,9 +24,8 @@ describe("d-Anime adapter", () => {
     const jumps: number[] = []
     const vc = {
       jump: (seconds: number) => jumps.push(seconds),
-      // Real site shape: ws010105Data has NO duration — it is derived from
-      // the video element instead.
-      ws010105Data: { chapters: [{ start: 0, end: 90000, type: "none" }] },
+      // Real site shape: the length is partMeasureSecond, there is no duration.
+      ws010105Data: { partMeasureSecond: 120, chapters: [{ start: 0, end: 90000, type: "none" }] },
     }
     const adapter = createDAnimeAdapter({ getVc: () => vc, getVideo: () => video })
 
@@ -160,5 +159,67 @@ describe("d-Anime adapter", () => {
     expect(adapter.pause()).toEqual({ kind: "disposed" })
     expect(adapter.goNext()).toEqual({ kind: "disposed" })
     expect(adapter.setAutoAdvanceBlocked(true)).toEqual({ kind: "disposed" })
+  })
+
+  it("reports an episode without chapters once its data is loaded", () => {
+    const vc = { ws010105Data: { partId: "" } as Record<string, unknown> }
+    const adapter = createDAnimeAdapter({ getVc: () => vc, getVideo: () => undefined })
+    expect(adapter.readChapters()).toEqual({ kind: "unavailable" })
+    vc.ws010105Data = { partId: "26461012" }
+    expect(adapter.readChapters()).toMatchObject({ kind: "ready", chapters: [] })
+  })
+
+  it("loads another episode through the native next path, even while blocked", () => {
+    const loaded: unknown[] = []
+    const vc = {
+      ws010105Data: { nextContentInfoUri: "native-next" },
+      goNext(this: { ws010105Data: { nextContentInfoUri: string } }) {
+        loaded.push(this.ws010105Data.nextContentInfoUri)
+      },
+      procEndedEvent: () => undefined,
+    }
+    const adapter = createDAnimeAdapter({
+      getVc: () => vc,
+      getVideo: () => undefined,
+      origin: "https://animestore.docomo.ne.jp",
+    })
+    adapter.setAutoAdvanceBlocked(true)
+    vc.goNext()
+    expect(loaded).toEqual([])
+    expect(adapter.loadPart("26461009")).toEqual({ kind: "ok" })
+    expect(loaded).toEqual([
+      "https://animestore.docomo.ne.jp/animestore/rest/WS010105?viewType=5&partId=26461009",
+    ])
+  })
+
+  it("keeps the server's resume position while held and briefly after", () => {
+    const sent: unknown[][] = []
+    let now = 0
+    const vc = {
+      ws010105Response: { data: { resumePoint: 300_812 } },
+      updateResumePoint: (...args: unknown[]) => sent.push(args),
+    }
+    const original = vc.updateResumePoint
+    const adapter = createDAnimeAdapter({
+      getVc: () => vc,
+      getVideo: () => undefined,
+      now: () => now,
+    })
+    adapter.holdResumePoint(true)
+    vc.updateResumePoint(1, 61.8, 2)
+    // Stop + window close in one go still reports the original position.
+    adapter.holdResumePoint(false)
+    now = 1_000
+    vc.updateResumePoint(2, 62, 0, false, true)
+    // Real viewing afterwards moves the bookmark again.
+    now = 60_000
+    vc.updateResumePoint(1, 120, 1)
+    expect(sent).toEqual([
+      [1, 300.812, 2],
+      [2, 300.812, 0, false, true],
+      [1, 120, 1],
+    ])
+    adapter.dispose()
+    expect(vc.updateResumePoint).toBe(original)
   })
 })

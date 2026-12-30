@@ -11,6 +11,7 @@ export default defineUnlistedScript(() => {
   const origin = window.location.origin
   const adapter = createDAnimeAdapter({
     getVc: () => pageWindow.vc,
+    origin,
     getVideo: () => document.querySelector("video") ?? undefined,
     getNextButton: () =>
       document.querySelector<HTMLButtonElement>(".buttonArea .next") ?? undefined,
@@ -100,6 +101,12 @@ export default defineUnlistedScript(() => {
         break
       case "GO_NEXT":
         adapter.goNext()
+        break
+      case "LOAD_PART":
+        adapter.loadPart(parsed.payload.partId)
+        break
+      case "HOLD_RESUME_POINT":
+        adapter.holdResumePoint(parsed.payload.active)
         break
       default: {
         const exhaustive: never = parsed.payload

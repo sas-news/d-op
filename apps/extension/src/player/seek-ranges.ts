@@ -1,6 +1,6 @@
 // Merged seek-marker computation — ports getSeekRanges (content.js:887-949).
 // The marker list is the union of:
-//   1. chapter ranges (heuristic OP/ED/イントロ names via guessRangeName),
+//   1. chapter ranges (heuristic OP/ED/イントロ names via domain/range),
 //   2. playlist-item ranges stored for the current partId — a stored custom
 //      name overrides the heuristic label, otherwise an unlabeled '範囲'
 //      marker is appended (content.js:925-948),
@@ -9,7 +9,7 @@
 // `active` marks the currently playing playlist item's range (bounds match,
 // content.js:1047-1054) or the selected op-ed range. Coloring is a separate
 // snapshot flag (markersColored) — legacy only colors when a mode is active.
-import { guessRangeName } from "../domain/range"
+import { nameSkipRanges } from "../domain/range"
 import type { EnforcedRange, PlayerModeKind } from "./enforcement"
 import type { NamedRange, PlayerState, SeekMarker } from "./runtime"
 
@@ -19,7 +19,7 @@ export type SeekMarkerInput = {
   readonly chapters: readonly EnforcedRange[] | null
   /** Stored playlist-item ranges for the current partId (all playlists). */
   readonly libraryRanges: readonly NamedRange[]
-  readonly durationMs: number
+  readonly durationMs: number | null
 }
 
 type MutableMarker = {
@@ -38,21 +38,8 @@ function pushUnique(markers: MutableMarker[], marker: MutableMarker): void {
 
 export function computeSeekMarkers(input: SeekMarkerInput): SeekMarker[] {
   const markers: MutableMarker[] = []
-  // Legacy getNoneRanges parity: only type==='none' chapters become markers.
-  const chapters = (input.chapters ?? []).filter((chapter) => chapter.type === "none")
-  const total = chapters.length
-  for (const [index, chapter] of chapters.entries()) {
-    markers.push({
-      startMs: chapter.startMs,
-      endMs: chapter.endMs,
-      label: guessRangeName({
-        range: { start: chapter.startMs, end: chapter.endMs },
-        index,
-        total,
-        durationMs: input.durationMs,
-      }),
-      active: false,
-    })
+  for (const { startMs, endMs, name } of nameSkipRanges(input.chapters ?? [], input.durationMs)) {
+    markers.push({ startMs, endMs, label: name, active: false })
   }
 
   // Stored playlist ranges for this partId: a saved name overrides the

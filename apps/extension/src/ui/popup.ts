@@ -10,6 +10,7 @@
 import type { LocalPlaylist } from "../../../../packages/shared/src/local-model"
 import { fromTransientPlayback } from "../player/transient-session"
 import { decodeHtmlEntities, isSystemPlaylist } from "./format"
+import { createPartThumbs } from "./part-thumbs"
 import { createPopupActions } from "./popup-actions"
 import { createPlaylistPicker } from "./popup-picker"
 import { itemRowTexts } from "./popup-rows"
@@ -53,7 +54,12 @@ export function createPopupController(deps: PopupDeps): PopupController {
   const el = <T extends HTMLElement>(id: string): T | null => doc.getElementById(id) as T | null
 
   const actions = createPopupActions(deps, ownerToken)
-  const picker = createPlaylistPicker({ doc, deps, actions, render: () => render() })
+  const thumbs = createPartThumbs({
+    request: (partIds) => deps.sendMessage({ kind: "GET_PART_INFO", partIds }),
+    now: deps.now,
+    log: deps.log,
+  })
+  const picker = createPlaylistPicker({ doc, deps, actions, thumbs, render: () => render() })
 
   /** renderPlaylistItems (popup.js:268-350): ordered/shuffled rows, current
    *  highlight, click = PLAYLIST_JUMP at the display position. */
@@ -105,7 +111,8 @@ export function createPopupController(deps: PopupDeps): PopupController {
         meta.appendChild(timeEl)
       }
       info.append(title, sub, meta)
-      row.append(thumb, info)
+      const picture = thumbs.slot(doc, item.partId)
+      row.append(thumb, ...(picture === null ? [] : [picture]), info)
       row.addEventListener("click", () => {
         actions.forward({ type: "PLAYLIST_JUMP", index: displayPos })
         render()
@@ -140,6 +147,7 @@ export function createPopupController(deps: PopupDeps): PopupController {
     ])
     if (disposed) return
     syncTheme(themePreferenceOf(pub.preferences))
+    thumbs.setEnabled(pub.preferences.thumbnails === true)
     const playlists = pub.playlists.filter((playlist) => !isSystemPlaylist(playlist))
     const playbackSection = el("playback")
     const listSection = el("playlistListSection")
@@ -190,6 +198,7 @@ export function createPopupController(deps: PopupDeps): PopupController {
     if (nextBtn !== null) nextBtn.disabled = position >= restored.order.length - 1
 
     renderNowPlayingItems(playlist, restored.order, position)
+    void thumbs.hydrate(doc)
   }
 
   /** Legacy render() guard (popup.js:76-81): coalesce, never overlap. */

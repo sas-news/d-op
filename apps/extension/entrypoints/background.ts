@@ -1,4 +1,9 @@
-import { BackgroundRequestSchema, StorageRequestSchema } from "../../../packages/shared/src/index"
+import {
+  BackgroundRequestSchema,
+  PartInfoRequestSchema,
+  StorageRequestSchema,
+} from "../../../packages/shared/src/index"
+import { createPartInfoService } from "../src/parts/part-info"
 import { createPlayerWindowManager, dispatchLifecycleRequest } from "../src/player/window-manager"
 import { createShareImportHandler, type ShareImportSender } from "../src/share/import-handler"
 import {
@@ -10,7 +15,8 @@ import {
   createLocalRepository,
   handleStorageMessage,
 } from "../src/storage"
-import { readTransientState, writeTransientState } from "../src/storage/transient"
+import { authorizeStorageRequest } from "../src/storage/authorization"
+import { createTransientStore } from "../src/storage/transient"
 
 export default defineBackground(() => {
   const driver = createBrowserStorageDriver(browser.storage.local)
@@ -19,6 +25,7 @@ export default defineBackground(() => {
     now: () => new Date().toISOString(),
     newId: () => crypto.randomUUID(),
   })
+  const transient = createTransientStore(driver)
   const windows = createPlayerWindowManager({
     tabs: {
       get: (tabId) => browser.tabs.get(tabId),
@@ -32,10 +39,16 @@ export default defineBackground(() => {
       get: (windowId) => browser.windows.get(windowId),
       create: (props) => browser.windows.create(props),
     },
-    readTransient: () => readTransientState(driver),
-    writeTransient: (state) => writeTransientState(driver, state),
+    readTransient: transient.read,
+    writeTransient: transient.write,
     windowMode: async () => (await repository.readPublic()).preferences.windowMode,
     newOwnerToken: () => crypto.randomUUID(),
+  })
+
+  const parts = createPartInfoService({
+    driver,
+    fetchImpl: (input, init) => fetch(input, init),
+    now: () => Date.now(),
   })
 
   // Task 22: Firefox ≥140 surfaces the built-in data-collection consent layer
@@ -93,7 +106,7 @@ export default defineBackground(() => {
     if (StorageRequestSchema.safeParse(message).success) {
       return handleStorageMessage(message, sender, {
         repository,
-        driver,
+        transient,
         extensionId: browser.runtime.id,
       })
     }
@@ -101,6 +114,17 @@ export default defineBackground(() => {
     if (importReply !== undefined) return importReply
     const manageReply = shareManage(message, sender as ShareManageSender)
     if (manageReply !== undefined) return manageReply
+    const partInfo = PartInfoRequestSchema.safeParse(message)
+    if (partInfo.success) {
+      // Extension pages only, and only while the user has thumbnails on.
+      if (authorizeStorageRequest(sender, "vault", browser.runtime.id).kind === "denied")
+        return undefined
+      return repository
+        .readPublic()
+        .then((state) =>
+          state.preferences.thumbnails === true ? parts.get(partInfo.data.partIds) : {},
+        )
+    }
     const lifecycle = BackgroundRequestSchema.safeParse(message)
     if (lifecycle.success) return dispatchLifecycleRequest(lifecycle.data, windows)
     return undefined

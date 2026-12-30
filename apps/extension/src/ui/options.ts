@@ -7,7 +7,11 @@
 // playback starts via transient write + REQUEST_PLAYER. Modals are the shared
 // custom host — never alert/confirm/prompt.
 
-import type { LocalPlaylist, TransientPlayback } from "../../../../packages/shared/src/local-model"
+import type {
+  LocalPlaylist,
+  LocalPreferences,
+  TransientPlayback,
+} from "../../../../packages/shared/src/local-model"
 import { copyItem, removeItem } from "../domain/playlist"
 import { createModalHost } from "../player/modal"
 import { mutateTransientState, withPlayback } from "../player/transient-session"
@@ -22,6 +26,7 @@ import { createShareManagement } from "./management"
 import { createDragClone, createDragController } from "./options-drag"
 import { createImportExport } from "./options-io"
 import { type BulkSelectionApi, buildItemRow, showCopyDialog } from "./options-items"
+import { createPartThumbs } from "./part-thumbs"
 import { createShareDialog } from "./share-dialog"
 import { runMutation, type UiStorageClient } from "./storage-client"
 import { applyThemePreference, type ThemePreference, themePreferenceOf } from "./theme"
@@ -54,6 +59,11 @@ export function createOptionsController(deps: OptionsDeps): OptionsController {
   const doc = deps.doc
   const modal = createModalHost(doc)
   const ownerToken = deps.newId()
+  const thumbs = createPartThumbs({
+    request: (partIds) => deps.sendMessage({ kind: "GET_PART_INFO", partIds }),
+    now: deps.now,
+    log: deps.log,
+  })
   let renderQueued = false
   let renderRunning = false
   let unsubscribe: (() => void) | null = null
@@ -186,6 +196,7 @@ export function createOptionsController(deps: OptionsDeps): OptionsController {
 
   const drag = createDragController(deps)
   const itemRowCtx = {
+    thumbs,
     selection: selectionApi,
     doc,
     deps,
@@ -318,11 +329,42 @@ export function createOptionsController(deps: OptionsDeps): OptionsController {
     }
   }
 
+  const SWITCHES = { prefThumbnails: "thumbnails", prefCleanHistory: "cleanHistory" } as const
+
+  function syncSwitches(preferences: LocalPreferences): void {
+    for (const [id, key] of Object.entries(SWITCHES)) {
+      const input = el<HTMLInputElement>(id)
+      if (input !== null) input.checked = preferences[key] === true
+    }
+  }
+
+  function initSwitches(): void {
+    for (const [id, key] of Object.entries(SWITCHES)) {
+      const input = el<HTMLInputElement>(id)
+      input?.addEventListener("change", () => {
+        const value = input.checked
+        void runMutation(
+          deps.storage,
+          (fresh) => ({
+            kind: "set-preferences",
+            preferences: { ...fresh.preferences, [key]: value },
+          }),
+          deps.newId,
+        ).then((reply) => {
+          if (reply.kind !== "committed") showPlaylistStatus("設定の保存に失敗しました。", "error")
+          render()
+        })
+      })
+    }
+  }
+
   async function renderPlaylists(): Promise<void> {
     const container = el("playlistsContainer")
     if (container === null) return
     const state = await deps.storage.readPublic()
     syncTheme(themePreferenceOf(state.preferences))
+    syncSwitches(state.preferences)
+    thumbs.setEnabled(state.preferences.thumbnails === true)
     // Vault read feeds the per-card share state badge; a privileged-read
     // failure degrades to plain "共有" buttons rather than breaking render.
     const publications = await deps.storage
@@ -653,6 +695,8 @@ export function createOptionsController(deps: OptionsDeps): OptionsController {
         do {
           renderQueued = false
           await renderPlaylists()
+          const list = el("playlistsContainer")
+          if (list !== null) void thumbs.hydrate(list)
           await consentSection.render(el("shareConsentBox"))
           await management.render(el("managementList"))
         } while (renderQueued && !disposed)
@@ -769,6 +813,7 @@ export function createOptionsController(deps: OptionsDeps): OptionsController {
 
     unsubscribe = deps.subscribe(() => render())
     initTheme()
+    initSwitches()
     void initWindowMode()
     render()
   }

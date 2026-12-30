@@ -3,7 +3,13 @@
 // storage or share capabilities. Extension-internal messages correlate
 // commands with replies via UUID correlation ids. No DOM/Worker imports.
 import { z } from "zod"
-import { assertNever, MsIntSchema, PLAYBACK_URL_PATH, SUPPORTED_ORIGINS } from "./limits"
+import {
+  assertNever,
+  MsIntSchema,
+  opaqueIdSchema,
+  PLAYBACK_URL_PATH,
+  SUPPORTED_ORIGINS,
+} from "./limits"
 
 export const PAGE_MESSAGE_SOURCE = "d-op-injected" as const
 
@@ -23,6 +29,19 @@ export const PageCommandSchema = z.discriminatedUnion("type", [
     type: z.literal("UNBLOCK_AUTO_ADVANCE"),
   }),
   z.strictObject({ source: z.literal(PAGE_MESSAGE_SOURCE), type: z.literal("GO_NEXT") }),
+  // Switch the running player to another episode without reloading the page.
+  z.strictObject({
+    source: z.literal(PAGE_MESSAGE_SOURCE),
+    type: z.literal("LOAD_PART"),
+    partId: opaqueIdSchema(128),
+  }),
+  // While active, the player keeps reporting the resume position the episode
+  // had when it was opened, so watching an OP does not move the bookmark.
+  z.strictObject({
+    source: z.literal(PAGE_MESSAGE_SOURCE),
+    type: z.literal("HOLD_RESUME_POINT"),
+    active: z.boolean(),
+  }),
 ])
 export type PageCommand = z.infer<typeof PageCommandSchema>
 
@@ -91,6 +110,12 @@ export const BackgroundRequestSchema = z.discriminatedUnion("kind", [
   }),
 ])
 export type BackgroundRequest = z.infer<typeof BackgroundRequestSchema>
+
+/** Extension pages → background: episode cards (parts/part-info.ts). */
+export const PartInfoRequestSchema = z.strictObject({
+  kind: z.literal("GET_PART_INFO"),
+  partIds: z.array(opaqueIdSchema(128)).max(200),
+})
 
 export const ExtensionMessageSchema = z.union([BackgroundRequestSchema, PlayerCommandSchema])
 export type ExtensionMessage = z.infer<typeof ExtensionMessageSchema>

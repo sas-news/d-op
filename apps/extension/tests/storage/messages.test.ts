@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import { InMemoryStorageDriver } from "../../src/storage/driver"
 import { handleStorageMessage } from "../../src/storage/messages"
 import { createLocalRepository } from "../../src/storage/repository"
+import { createTransientStore } from "../../src/storage/transient"
 import { NOW } from "./fixtures"
 
 describe("storage message vault confinement", () => {
@@ -29,7 +30,7 @@ describe("storage message vault confinement", () => {
         state: "active",
       },
     })
-    const options = { repository, driver, extensionId }
+    const options = { repository, transient: createTransientStore(driver), extensionId }
 
     // When: extension UI and d-Anime content request the same vault surface.
     const uiResult = await handleStorageMessage(

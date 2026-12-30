@@ -4,13 +4,12 @@ import {
   StorageRequestSchema,
 } from "../../../../packages/shared/src/local-model"
 import { authorizeStorageRequest, type StorageMessageSender } from "./authorization"
-import type { StorageDriver } from "./driver"
 import type { LocalRepository } from "./repository"
-import { readTransientState, writeTransientState } from "./transient"
+import type { TransientStore } from "./transient"
 
 type MessageHandlerOptions = {
   readonly repository: LocalRepository
-  readonly driver: StorageDriver
+  readonly transient: TransientStore
   readonly extensionId: string
 }
 
@@ -69,10 +68,9 @@ export async function handleStorageMessage(
     case "DOP_STORAGE_COMMAND":
       return options.repository.dispatch(parsed.data.command)
     case "DOP_STORAGE_READ_TRANSIENT":
-      return readTransientState(options.driver)
+      return options.transient.read()
     case "DOP_STORAGE_WRITE_TRANSIENT":
-      await writeTransientState(options.driver, parsed.data.state)
-      return { kind: "transient-committed", generation: parsed.data.state.generation }
+      return options.transient.write(parsed.data.state)
     default:
       return assertNever(parsed.data)
   }

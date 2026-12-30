@@ -111,7 +111,7 @@ const PLAYER_FIXTURE_HTML = `<!doctype html>
   dv.setUint32(40, samples * 2, true)
   const blobUrl = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }))
   document.getElementById("video").src = blobUrl
-  window.__fixture = { jumps: [], videoUrl: blobUrl }
+  window.__fixture = { jumps: [], loads: [], videoUrl: blobUrl }
   // Dynamic #video lookup: a replaced element still receives seeks.
   const target = () => document.getElementById("video")
   window.vc = {
@@ -126,7 +126,16 @@ const PLAYER_FIXTURE_HTML = `<!doctype html>
       window.__fixture.jumps.push(value)
       target().currentTime = value
     },
-    goNext: () => {},
+    goNext() {
+      const target = this.ws010105Data.nextContentInfoUri
+      if (!target) return
+      const partId = new URL(target).searchParams.get("partId")
+      window.__fixture.loads.push(target)
+      history.pushState(null, "", location.pathname + "?partId=" + partId)
+      const chapters = this.ws010105Data.chapters
+      this.ws010105Data = {}
+      setTimeout(() => { this.ws010105Data = { partId, partMeasureSecond: ${VIDEO_SECONDS}, chapters } }, 200)
+    },
     procEndedEvent: () => {},
   }
   window.__dopSetTime = (value) => {
@@ -147,6 +156,20 @@ const PLAYER_FIXTURE_HTML = `<!doctype html>
 </script>
 </body></html>
 `
+
+// Live WS010105 shape (trimmed): the work page reads chapters from this JSON,
+// because the real sc_d_pc document carries none.
+const PART_INFO_FIXTURE = {
+  resultCd: "00",
+  data: {
+    partMeasureSecond: 200,
+    chapters: [
+      { start: 0, end: 90_000, type: "none", showInterface: true },
+      { start: 90_000, end: 110_000, type: "mainStory" },
+      { start: 110_000, end: 200_000, type: "none", showInterface: true },
+    ],
+  },
+}
 
 const WORK_FIXTURE_HTML = `<!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><title>fixture work</title></head>
@@ -199,9 +222,6 @@ async function launchExtension(testInfo: TestInfo): Promise<Launched> {
     // Extension-created player tabs abort their navigation (see above);
     // page.goto() navigations still get the fixture.
     if (abortPlayerNav && route.request().isNavigationRequest()) return route.abort()
-    // Work-page chapter fetch uses fetch(); navigations use 'document'. The
-    // fallback test fails only the fetch half.
-    if (failChapterFetch && route.request().resourceType() === "fetch") return route.abort()
     return route.fulfill({
       contentType: "text/html; charset=utf-8",
       body: PLAYER_FIXTURE_HTML,
@@ -209,6 +229,9 @@ async function launchExtension(testInfo: TestInfo): Promise<Launched> {
   })
   await context.route(/animestore\.docomo\.ne\.jp\/animestore\/(?!sc_d_pc)/, (route) =>
     route.fulfill({ contentType: "text/html; charset=utf-8", body: WORK_FIXTURE_HTML }),
+  )
+  await context.route(/animestore\.docomo\.ne\.jp\/animestore\/rest\/WS010105/, (route) =>
+    failChapterFetch ? route.abort() : route.fulfill({ json: PART_INFO_FIXTURE }),
   )
   const worker =
     context.serviceWorkers()[0] ??
@@ -583,6 +606,29 @@ test("player: op-ed mode colors markers, keeps native controls, survives video r
       .poll(async () => page.evaluate("window.__fixture.jumps.at(-1)"), { timeout: 10_000 })
       .toBe(110)
     expect((await page.evaluate("window.__fixture.jumps.length")) as number).toBe(jumpsBefore + 1)
+  } finally {
+    await context.close()
+  }
+})
+
+// biome-ignore lint/correctness/noEmptyPattern: playwright requires object destructuring for fixtures
+test("player: the next episode loads in place, without a page load", async ({}, testInfo) => {
+  const { context } = await launchExtension(testInfo)
+  try {
+    const page = await context.newPage()
+    await page.goto(`${PLAYER}?partId=p1&dopPlaylistId=pl-1&dopIndex=1`)
+    await expect(page.locator(".d-op-top-meta")).toHaveText("2 / 3", { timeout: 15_000 })
+    // The fixture's goNext behaves like the native one: it follows
+    // nextContentInfoUri, pushes the URL and swaps the episode data. d-OP has
+    // blocked auto-advance by now and must still reach the original method.
+    await page.evaluate(`window.__document = "first"`)
+    await page.locator(".d-op-playlist-btn").last().click()
+    await expect(page.locator(".d-op-top-meta")).toHaveText("3 / 3", { timeout: 8_000 })
+    await expect.poll(() => new URL(page.url()).searchParams.get("partId")).toBe("p2")
+    await expect
+      .poll(() => page.evaluate("window.__fixture.loads"))
+      .toEqual(["https://animestore.docomo.ne.jp/animestore/rest/WS010105?viewType=5&partId=p2"])
+    expect(await page.evaluate("window.__document")).toBe("first")
   } finally {
     await context.close()
   }
