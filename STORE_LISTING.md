@@ -27,22 +27,27 @@ Extract and play OPs/EDs from d-Anime Store. You can also create playlists for i
 【主な機能】
 ・OP/EDスキップ再生：各エピソードの「OP/ED」ボタンからスキップ区間を選択して直接再生
 ・プレイリスト管理：OP/ED区間をプレイリストにまとめ、複数作品のOP/EDを連続再生
+・まとめて追加：作品ページから、選んだ話のOP/EDを一度に追加
+・続きの位置を保護：OP/EDを見ても「続きから再生」の位置は変わりません
 ・カスタム範囲指定：任意の開始〜終了地点を指定して再生
 ・シークバーマーカー：プレイヤーのシークバーにOP/ED区間を色分け表示
 ・インポート/エクスポート：プレイリストをJSONで保存・移行
 ・新規ウィンドウ再生：dアニメ本来の再生画面に合わせたポップアップ表示（タブ切替も可）
+・サムネイル表示（任意）：プレイリストに画像と配信終了日を表示
+・視聴履歴の後片付け（任意・試験機能）：d-OPで開いただけの作品を視聴履歴から削除（「視聴済」の印は残ります）
 ・共有（任意機能）：プレイリストを共有URLとして公開・取り込み。同意した場合のみ有効です
 
 【使い方】
 1. dアニメストアの作品ページを開く
-2. エピソードの「OP/ED」ボタンをクリック → OPとEDを連続再生
+2. エピソードの「OP/ED」ボタンをクリック → 見たい区間を選んで再生
 3. プレイヤー画面の「♪」ボタン → プレイリストに追加
 4. ツールバーアイコンからプレイリスト再生・管理
 
 【プライバシー】
-すべてのデータはブラウザのローカルストレージに保存されます。共有機能は任意で、オプションまたは取り込み画面で明示的に同意した場合のみ、公開・取り込みの操作時に公式サーバーと通信します。自動送信・自動同期は行いません。詳細はプライバシーポリシーをご確認ください。
+すべてのデータはブラウザのローカルストレージに保存されます。共有機能は任意で、オプションまたは取り込み画面で明示的に同意した場合のみ、公開・取り込みの操作時にd-OPの共有サーバーと通信します。OP/ED区間の取得と、設定でオンにした場合のサムネイル表示・視聴履歴の後片付けでは、dアニメストアと通信します。開発者のサーバーへの自動送信・自動同期は行いません。詳細はプライバシーポリシーをご確認ください。
 
 【注意】
+「OP/ED」ボタンや「まとめて追加」で区間を取得した話は、dアニメストアの仕様により視聴履歴に記録され「視聴済」になります。
 dアニメストアのアカウントが必要です。本拡張機能はdアニメストア公式のものではありません。
 ```
 
@@ -56,22 +61,27 @@ You can select OP/ED segments from the episode list with a single click and play
 [Key Features]
 ・OP/ED Skip/Play: Select and play skip segments directly via the OP/ED buttons for each episode.
 ・Playlist Management: Group OP/ED segments into playlists to play them continuously across multiple series.
+・Bulk Add: Add the OPs/EDs of the episodes you pick from a title page at once.
+・Resume Position Kept: Watching an OP/ED does not change where "continue watching" resumes.
 ・Custom Range Selection: Specify custom start and end points for playback.
 ・Seek Bar Markers: Display OP/ED segments with color coding on the player's seek bar.
 ・Import/Export: Save and migrate playlists using JSON files.
 ・New Window Playback: Popup display tailored to the native d-Anime Store player (tab switching is also available).
+・Thumbnails (optional): Show images and streaming end dates in playlists.
+・Watch History Cleanup (optional, experimental): Remove titles you only opened through d-OP from your watch history ("watched" marks remain).
 ・Share (optional): Publish playlists as shareable URLs and import shared playlists. Enabled only after explicit consent.
 
 [How to Use]
 1. Open a title page on d-Anime Store.
-2. Click the OP/ED button for an episode to play the OP and ED continuously.
+2. Click the OP/ED button for an episode and pick the segment to play.
 3. Click the ♪ button on the player screen to add it to your playlist.
 4. Manage and play your playlists from the toolbar icon.
 
 [Privacy]
-All data is saved in your browser's local storage. The optional Share feature communicates with the official server only during explicit publish/import actions after you grant consent. No automatic sending or sync. Please check the privacy policy for details.
+All data is saved in your browser's local storage. The optional Share feature communicates with the d-OP share server only during explicit publish/import actions after you grant consent. d-OP also communicates with d-Anime Store itself to read OP/ED segments and, if you turn them on, for thumbnails and watch history cleanup. Nothing is sent to the developer automatically. Please check the privacy policy for details.
 
 [Note]
+Episodes whose segments are read through the OP/ED button or Bulk Add are recorded in your d-Anime Store watch history and marked as watched, because of how the service works.
 A d-Anime Store account is required. This extension is not affiliated with the official d-Anime Store.
 ```
 
@@ -84,7 +94,7 @@ A d-Anime Store account is required. This extension is not affiliated with the o
 | `storage` | ユーザーが作成したプレイリスト、再生位置、設定、共有機能の同意状態をブラウザのローカルストレージ（`chrome.storage.local`）に保存するために必要です。 |
 | `tabs` | プレイリストの連続再生時に、dアニメストア本来のプレイヤー画面を新しいタブで開くために必要です。また、設定に応じて既存タブの再利用・フォーカス制御にも使用します。ユーザーのタブ内容の読み取りや監視は行いません。 |
 | （備考）ポップアップ再生 | `browser.windows.create` / `windows.get` は宣言不要の API で、ポップアップウィンドウでの再生に使用します。`windows` 権限はマニフェストに宣言していません。設定でタブ再生に切り替えることも可能です。 |
-| ホスト権限 (`animestore.docomo.ne.jp`, `anime.dmkt-sp.jp`) | dアニメストアの作品一覧ページおよびプレイヤーページ上に、OP/ED選択ボタン、プレイリスト操作UI、シークバーマーカーなどの拡張機能UIを追加するために必要です。dアニメストア以外のサイトでは一切動作しません。 |
+| ホスト権限 (`animestore.docomo.ne.jp`, `anime.dmkt-sp.jp`) | dアニメストアの作品一覧ページおよびプレイヤーページ上に、OP/ED選択ボタン、プレイリスト操作UI、シークバーマーカーなどの拡張機能UIを追加し、OP/ED区間の取得と、任意機能（サムネイル表示・視聴履歴の後片付け）で dアニメストアと通信するために必要です。dアニメストア以外のサイトでは一切動作しません。 |
 | ホスト権限 (`d-op.sasnews.dev`) | 任意の共有機能でのみ使用します。ユーザーが共有機能に明示的に同意し、公開・更新・削除・状態確認・共有プレイリストの取り込みを行ったときだけ、この固定オリジンと通信します（Cookie・認証情報は送信しません）。同意しない限り通信は発生しません。 |
 
 ---
@@ -110,6 +120,11 @@ dアニメストア向け権限の目的は以下の通りです：
 - 作品一覧ページに OP/ED 選択ボタンを追加する
 - 動画プレイヤーページにプレイリスト操作UIとシークバーマーカーを追加する
 - プレイヤー制御用スクリプトをページへ注入する
+- ユーザーが「OP/ED」または「まとめて追加」を操作した話の区間情報と、視聴済みかどうかを、ログイン中の dアニメストアから取得する
+- （任意・初期設定はオフ）プレイリスト内の話のサムネイルと配信終了日を取得する。Cookie・認証情報は送信しない
+- （任意・初期設定はオフ）d-OP で開いただけの作品を、dアニメストアの視聴履歴から削除する
+
+これらの通信は、お使いのブラウザと dアニメストアの間だけで行われ、開発者やその他の第三者には送信されません。
 
 `d-op.sasnews.dev` 向け権限の目的は、共有機能の API 通信（公開・更新・削除・状態確認・共有プレイリストの取得・匿名の取り込み通知）のみです。この通信はユーザーが共有機能に同意し、明示的に操作した場合にのみ発生します。同意前・無効化後・通常利用時にこのオリジンへの通信は行われません。
 
@@ -125,7 +140,8 @@ dアニメストア向け権限の目的は以下の通りです：
 
 - 収集するユーザーデータ：プレイリスト情報（作品名、エピソード名、再生区間の開始・終了時間）、再生状態、ユーザー設定、共有機能の同意状態。これらはすべて `chrome.storage.local` に保存されます。
 - dアニメストア以外への外部送信は、ユーザーが共有機能に明示的に同意し、公開・取り込みなどの共有操作を行った場合に限ります。送信内容は公開用スナップショット（タイトル・説明・公開者名・タグ・クリップ情報）と匿名の取り込み通知（ランダムなイベントIDのみ）に限定されます。
-- 個人情報・認証情報・閲覧履歴・端末識別子の収集は一切行いません。
+- 視聴履歴の後片付け（任意・初期設定はオフ）をオンにした場合に限り、判定のため d-OP で開いた話のIDを端末内に保存します。開発者には送信されません。
+- 個人情報・認証情報・閲覧履歴・端末識別子を開発者が収集することは一切ありません。
 - データの第三者提供・販売は一切行いません。
 - データの暗号化は Chrome ブラウザの標準ストレージ保護機構に依存しています。
 - 詳細は同梱の [PRIVACY.md](PRIVACY.md) および公開中のプライバシーポリシー（https://d-op.sasnews.dev/privacy）を参照してください。
@@ -134,7 +150,7 @@ dアニメストア向け権限の目的は以下の通りです：
 
 Firefox 版マニフェストの `browser_specific_settings.gecko.data_collection_permissions` には以下を宣言しています。
 
-- **`required: ["none"]`** — 通常利用（プレイリスト管理・再生）は完全にローカルで完結し、必須のデータ収集はありません。
+- **`required: ["none"]`** — 通常利用（プレイリスト管理・再生）で開発者に送信されるデータはなく、必須のデータ収集はありません。dアニメストア自身との通信は上記「ホスト権限の正当化」のとおりです。
 - **`optional: ["websiteContent", "personallyIdentifyingInfo", "technicalAndInteraction"]`** — 任意の共有機能でのみ送信されるデータに対応します：
   - `websiteContent` — 公開スナップショットには、ユーザーがプレイリストにまとめたdアニメページの作品タイトル・話数・IDが含まれます。
   - `personallyIdentifyingInfo` — 公開者名・説明は自由入力欄のため、ユーザー自身が入力した識別可能な文字列が含まれる場合があります。
@@ -156,7 +172,7 @@ dアニメストアの作品ページはログインなしでも一部表示さ�
 1. 以下の作品ページを開く
    `https://animestore.docomo.ne.jp/animestore/ci_pc?workId=27008`
 2. エピソード一覧の各行に **「OP/ED」ボタン** が表示されることを確認
-3. 「OP/ED」ボタンをクリック → 新規ウィンドウ（またはタブ）が開くことを確認
+3. 「OP/ED」ボタンをクリック → 新規ウィンドウ（またはタブ）が開くことを確認（ログイン中は、先に区間の選択メニューが表示されます）
 
 ### 2. ポップアップUIの確認
 拡張機能のツールバーアイコンをクリックして以下を確認：
