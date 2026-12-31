@@ -190,7 +190,7 @@ test("gallery slides switch and the lightbox opens and closes", async ({ page })
   const response = await page.goto(`${WEB_ORIGIN}/`)
   expect(response?.ok()).toBe(true)
 
-  await expect(page.locator("[data-slide]")).toHaveCount(3)
+  await expect(page.locator("[data-slide]")).toHaveCount(5)
   await expect(page.locator("[data-slide].is-active")).toHaveCount(1)
 
   await page.locator("[data-gallery-thumb][data-index='1']").click()
@@ -199,14 +199,14 @@ test("gallery slides switch and the lightbox opens and closes", async ({ page })
   await page.locator("[data-lightbox-trigger][data-index='1']").click()
   const lightbox = page.locator(".lightbox")
   await expect(lightbox).toBeVisible()
-  await expect(lightbox.locator(".lightbox-counter")).toHaveText("2 / 3")
+  await expect(lightbox.locator(".lightbox-counter")).toHaveText("2 / 5")
   await expect(lightbox.locator(".lightbox-img")).toHaveAttribute(
     "src",
     /\/assets\/store-image2\.png$/,
   )
 
   await lightbox.locator(".lightbox-next").click()
-  await expect(lightbox.locator(".lightbox-counter")).toHaveText("3 / 3")
+  await expect(lightbox.locator(".lightbox-counter")).toHaveText("3 / 5")
 
   await page.keyboard.press("Escape")
   await expect(page.locator(".lightbox")).toHaveCount(0)

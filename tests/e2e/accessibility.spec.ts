@@ -158,7 +158,7 @@ test("gallery tabs expose tab semantics and the lightbox traps + restores focus"
 
   // Thumbnail strip: tablist > tab roles with aria-selected state.
   const thumbs = page.locator("[data-gallery-thumb]")
-  await expect(thumbs).toHaveCount(3)
+  await expect(thumbs).toHaveCount(5)
   await expect(thumbs.first()).toHaveAttribute("role", "tab")
   await expect(thumbs.first()).toHaveAttribute("aria-selected", "true")
   await expect(thumbs.nth(1)).toHaveAttribute("aria-selected", "false")
