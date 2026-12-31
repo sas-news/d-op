@@ -24,7 +24,7 @@ function setup(viewed: ReadonlySet<string> | null, over: Partial<BulkAddDeps> = 
   const prepared: string[][] = []
   let saved: LocalCommand | undefined
   let id = 0
-  const state: PublicLocalState = {
+  let state: PublicLocalState = {
     schemaVersion: 2,
     revision: 3,
     playlists: [{ id: "mine", name: "既存", items: [] }],
@@ -36,6 +36,7 @@ function setup(viewed: ReadonlySet<string> | null, over: Partial<BulkAddDeps> = 
     readPublic: async () => state,
     dispatch: async (command) => {
       saved = command
+      if (command.kind === "replace-library") state = { ...state, playlists: command.playlists }
       return { kind: "committed", operationId: command.operationId, revision: 4 }
     },
     fetchChapters: async (partId) => {
@@ -98,6 +99,93 @@ describe("bulk add", () => {
       ["26461003", { start: 66_000, end: 155_000, name: "OP" }],
       ["26461003", { start: 1_352_000, end: 1_447_000, name: "ED" }],
     ])
+  })
+
+  describe("ranges that are neither OP nor ED", () => {
+    // Episode 1 has a cold-open part and no OP; episode 3 is the usual shape.
+    const fetchChapters: BulkAddDeps["fetchChapters"] = async (partId) =>
+      partId === "26461001"
+        ? {
+            durationMs: 1_447_000,
+            chapters: [
+              { start: 0, end: 200_000, type: "mainStory" },
+              { start: 200_000, end: 240_000, type: "none" },
+              { start: 240_000, end: 1_352_000, type: "mainStory" },
+              { start: 1_352_000, end: 1_447_000, type: "none" },
+            ],
+          }
+        : CHAPTERS
+    const watched = new Set(["26461001", "26461003"])
+    const names = (command: LocalCommand | undefined) => {
+      if (command?.kind !== "replace-library") throw new Error("not saved")
+      return command.playlists[1]?.items.map((item) => `${item.partId.at(-1)}:${item.range?.name}`)
+    }
+
+    it("are reported and can be added in episode order without fetching again", async () => {
+      let calls = 0
+      const { deps, saved } = setup(watched, {
+        fetchChapters: (partId) => {
+          calls += 1
+          return fetchChapters(partId)
+        },
+      })
+      const run = runBulkAdd(document, deps)
+      await settle()
+      button("start")?.click()
+      await settle()
+      expect(names(saved())).toEqual(["1:ED", "3:OP", "3:ED"])
+      const body = document.querySelector(".d-op-modal-body")?.textContent
+      expect(body).toContain("OPが見つからなかった話：＃1")
+      expect(body).toContain("＃1　パート1（3:20〜4:00）")
+      expect(button("extra")?.disabled).toBe(true)
+      input("パート1")?.click()
+      expect(button("extra")?.disabled).toBe(false)
+      button("extra")?.click()
+      await settle()
+      expect(names(saved())).toEqual(["1:パート1", "1:ED", "3:OP", "3:ED"])
+      expect(calls).toBe(2)
+      button("ok")?.click()
+      await run
+    })
+
+    it("are added straight away when asked for", async () => {
+      const { deps, saved } = setup(watched, { fetchChapters })
+      const run = runBulkAdd(document, deps)
+      await settle()
+      input("その他の区間")?.click()
+      button("start")?.click()
+      await settle()
+      expect(names(saved())).toEqual(["1:パート1", "1:ED", "3:OP", "3:ED"])
+      expect(button("extra")).toBeNull()
+      button("ok")?.click()
+      await run
+    })
+
+    it("are left out when the result is simply closed", async () => {
+      const { deps, saved } = setup(watched, { fetchChapters })
+      const run = runBulkAdd(document, deps)
+      await settle()
+      button("start")?.click()
+      await settle()
+      button("ok")?.click()
+      await run
+      expect(names(saved())).toEqual(["1:ED", "3:OP", "3:ED"])
+    })
+  })
+
+  it("names the episodes that gave no answer", async () => {
+    const { deps } = setup(new Set(["26461001", "26461003"]), {
+      fetchChapters: async (partId) => (partId === "26461001" ? null : CHAPTERS),
+    })
+    const run = runBulkAdd(document, deps)
+    await settle()
+    button("start")?.click()
+    await settle()
+    expect(document.querySelector(".d-op-modal-body")?.textContent).toContain(
+      "取得できなかった話：＃1",
+    )
+    button("ok")?.click()
+    await run
   })
 
   it("needs an explicit yes before marking unwatched episodes", async () => {

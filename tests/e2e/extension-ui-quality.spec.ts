@@ -511,6 +511,15 @@ test("options: reduced-motion strips animations and narrow width has no overflow
     // 320px width: no horizontal scrollbar even with the long CJK title.
     await page.locator(".playlist-card .playlist-toggle").first().click()
     await expectNoHorizontalOverflow(page)
+    // Names and titles keep a readable width: the buttons go below them.
+    for (const width of [599, 375, 320]) {
+      await page.setViewportSize({ width, height: 800 })
+      await expectNoHorizontalOverflow(page)
+      for (const selector of [".playlist-name-input", ".item-info"]) {
+        const box = await page.locator(selector).first().boundingBox()
+        expect(box?.width ?? 0, `${selector} at ${width}px`).toBeGreaterThan(110)
+      }
+    }
     await page.screenshot({ path: evidence("options-320.png"), fullPage: true })
   } finally {
     await context.close()

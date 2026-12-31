@@ -8,6 +8,7 @@
 // REQUEST_PLAYER. Storage-change events re-render through a coalescing guard
 // — never two concurrent renders.
 import type { LocalPlaylist } from "../../../../packages/shared/src/local-model"
+import { thumbnailsEnabled } from "../parts/part-info"
 import { fromTransientPlayback } from "../player/transient-session"
 import { decodeHtmlEntities, isSystemPlaylist } from "./format"
 import { createPartThumbs } from "./part-thumbs"
@@ -147,7 +148,7 @@ export function createPopupController(deps: PopupDeps): PopupController {
     ])
     if (disposed) return
     syncTheme(themePreferenceOf(pub.preferences))
-    thumbs.setEnabled(pub.preferences.thumbnails === true)
+    thumbs.setEnabled(thumbnailsEnabled(pub.preferences))
     const playlists = pub.playlists.filter((playlist) => !isSystemPlaylist(playlist))
     const playbackSection = el("playback")
     const listSection = el("playlistListSection")

@@ -3,7 +3,7 @@ import {
   PartInfoRequestSchema,
   StorageRequestSchema,
 } from "../../../packages/shared/src/index"
-import { createPartInfoService } from "../src/parts/part-info"
+import { createPartInfoService, thumbnailsEnabled } from "../src/parts/part-info"
 import { createPlayerWindowManager, dispatchLifecycleRequest } from "../src/player/window-manager"
 import { createShareImportHandler, type ShareImportSender } from "../src/share/import-handler"
 import {
@@ -122,7 +122,7 @@ export default defineBackground(() => {
       return repository
         .readPublic()
         .then((state) =>
-          state.preferences.thumbnails === true ? parts.get(partInfo.data.partIds) : {},
+          thumbnailsEnabled(state.preferences) ? parts.get(partInfo.data.partIds) : {},
         )
     }
     const lifecycle = BackgroundRequestSchema.safeParse(message)

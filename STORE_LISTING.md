@@ -33,7 +33,7 @@ Extract and play OPs/EDs from d-Anime Store. You can also create playlists for i
 ・シークバーマーカー：プレイヤーのシークバーにOP/ED区間を色分け表示
 ・インポート/エクスポート：プレイリストをJSONで保存・移行
 ・新規ウィンドウ再生：dアニメ本来の再生画面に合わせたポップアップ表示（タブ切替も可）
-・サムネイル表示（任意）：プレイリストに画像と配信終了日を表示
+・サムネイル表示：プレイリストに画像と配信終了日を表示
 ・視聴履歴の後片付け（任意・試験機能）：d-OPで開いただけの作品を視聴履歴から削除（「視聴済」の印は残ります）
 ・共有（任意機能）：プレイリストを共有URLとして公開・取り込み。同意した場合のみ有効です
 
@@ -44,7 +44,7 @@ Extract and play OPs/EDs from d-Anime Store. You can also create playlists for i
 4. ツールバーアイコンからプレイリスト再生・管理
 
 【プライバシー】
-すべてのデータはブラウザのローカルストレージに保存されます。共有機能は任意で、オプションまたは取り込み画面で明示的に同意した場合のみ、公開・取り込みの操作時にd-OPの共有サーバーと通信します。OP/ED区間の取得と、設定でオンにした場合のサムネイル表示・視聴履歴の後片付けでは、dアニメストアと通信します。開発者のサーバーへの自動送信・自動同期は行いません。詳細はプライバシーポリシーをご確認ください。
+すべてのデータはブラウザのローカルストレージに保存されます。共有機能は任意で、オプションまたは取り込み画面で明示的に同意した場合のみ、公開・取り込みの操作時にd-OPの共有サーバーと通信します。OP/ED区間の取得とサムネイル表示（設定でオフにできます）、設定でオンにした場合の視聴履歴の後片付けでは、dアニメストアと通信します。開発者のサーバーへの自動送信・自動同期は行いません。詳細はプライバシーポリシーをご確認ください。
 
 【注意】
 「OP/ED」ボタンや「まとめて追加」で区間を取得した話は、dアニメストアの仕様により視聴履歴に記録され「視聴済」になります。
@@ -67,7 +67,7 @@ You can select OP/ED segments from the episode list with a single click and play
 ・Seek Bar Markers: Display OP/ED segments with color coding on the player's seek bar.
 ・Import/Export: Save and migrate playlists using JSON files.
 ・New Window Playback: Popup display tailored to the native d-Anime Store player (tab switching is also available).
-・Thumbnails (optional): Show images and streaming end dates in playlists.
+・Thumbnails: Show images and streaming end dates in playlists.
 ・Watch History Cleanup (optional, experimental): Remove titles you only opened through d-OP from your watch history ("watched" marks remain).
 ・Share (optional): Publish playlists as shareable URLs and import shared playlists. Enabled only after explicit consent.
 
@@ -78,7 +78,7 @@ You can select OP/ED segments from the episode list with a single click and play
 4. Manage and play your playlists from the toolbar icon.
 
 [Privacy]
-All data is saved in your browser's local storage. The optional Share feature communicates with the d-OP share server only during explicit publish/import actions after you grant consent. d-OP also communicates with d-Anime Store itself to read OP/ED segments and, if you turn them on, for thumbnails and watch history cleanup. Nothing is sent to the developer automatically. Please check the privacy policy for details.
+All data is saved in your browser's local storage. The optional Share feature communicates with the d-OP share server only during explicit publish/import actions after you grant consent. d-OP also communicates with d-Anime Store itself to read OP/ED segments, to show thumbnails (can be turned off in the settings) and, if you turn it on, for watch history cleanup. Nothing is sent to the developer automatically. Please check the privacy policy for details.
 
 [Note]
 Episodes whose segments are read through the OP/ED button or Bulk Add are recorded in your d-Anime Store watch history and marked as watched, because of how the service works.
@@ -94,7 +94,7 @@ A d-Anime Store account is required. This extension is not affiliated with the o
 | `storage` | ユーザーが作成したプレイリスト、再生位置、設定、共有機能の同意状態をブラウザのローカルストレージ（`chrome.storage.local`）に保存するために必要です。 |
 | `tabs` | プレイリストの連続再生時に、dアニメストア本来のプレイヤー画面を新しいタブで開くために必要です。また、設定に応じて既存タブの再利用・フォーカス制御にも使用します。ユーザーのタブ内容の読み取りや監視は行いません。 |
 | （備考）ポップアップ再生 | `browser.windows.create` / `windows.get` は宣言不要の API で、ポップアップウィンドウでの再生に使用します。`windows` 権限はマニフェストに宣言していません。設定でタブ再生に切り替えることも可能です。 |
-| ホスト権限 (`animestore.docomo.ne.jp`, `anime.dmkt-sp.jp`) | dアニメストアの作品一覧ページおよびプレイヤーページ上に、OP/ED選択ボタン、プレイリスト操作UI、シークバーマーカーなどの拡張機能UIを追加し、OP/ED区間の取得と、任意機能（サムネイル表示・視聴履歴の後片付け）で dアニメストアと通信するために必要です。dアニメストア以外のサイトでは一切動作しません。 |
+| ホスト権限 (`animestore.docomo.ne.jp`, `anime.dmkt-sp.jp`) | dアニメストアの作品一覧ページおよびプレイヤーページ上に、OP/ED選択ボタン、プレイリスト操作UI、シークバーマーカーなどの拡張機能UIを追加し、OP/ED区間の取得、サムネイル表示、任意機能（視聴履歴の後片付け）で dアニメストアと通信するために必要です。dアニメストア以外のサイトでは一切動作しません。 |
 | ホスト権限 (`d-op.sasnews.dev`) | 任意の共有機能でのみ使用します。ユーザーが共有機能に明示的に同意し、公開・更新・削除・状態確認・共有プレイリストの取り込みを行ったときだけ、この固定オリジンと通信します（Cookie・認証情報は送信しません）。同意しない限り通信は発生しません。 |
 
 ---
@@ -121,7 +121,7 @@ dアニメストア向け権限の目的は以下の通りです：
 - 動画プレイヤーページにプレイリスト操作UIとシークバーマーカーを追加する
 - プレイヤー制御用スクリプトをページへ注入する
 - ユーザーが「OP/ED」または「まとめて追加」を操作した話の区間情報と、視聴済みかどうかを、ログイン中の dアニメストアから取得する
-- （任意・初期設定はオフ）プレイリスト内の話のサムネイルと配信終了日を取得する。Cookie・認証情報は送信しない
+- 表示中のプレイリストにある話のサムネイルと配信終了日を取得する（設定でオフにできる）。Cookie・認証情報は送信しない
 - （任意・初期設定はオフ）d-OP で開いただけの作品を、dアニメストアの視聴履歴から削除する
 
 これらの通信は、お使いのブラウザと dアニメストアの間だけで行われ、開発者やその他の第三者には送信されません。
@@ -179,7 +179,7 @@ dアニメストアの作品ページはログインなしでも一部表示さ�
 
 - **空状態**: プレイリスト未作成時は「♪ プレイリストがありません。」と「管理画面で作成」ボタンが表示されること
 - **「管理」ボタン**: クリック → オプションページが開くこと
-- **バージョン表示**: フッターに `d-OP v2.2.0` が表示されること
+- **バージョン表示**: フッターに `d-OP v2.2.1` が表示されること
 - **表示崩れがないこと**
 
 ### 3. オプションページの確認（プレイリスト管理）
