@@ -159,6 +159,37 @@ describe("ui/options", () => {
     void state
   })
 
+  it("asks for thumbnails only once a playlist is opened, and never when off", async () => {
+    const asked = (sent: readonly unknown[]) =>
+      sent.filter((message) => (message as { kind?: string }).kind === "GET_PART_INFO")
+    const { deps, sent } = makeDeps()
+    const controller = createOptionsController(deps)
+    controller.start()
+    await settle()
+    expect(asked(sent)).toEqual([])
+    document.querySelectorAll<HTMLElement>(".playlist-header")[1]?.click()
+    await settle()
+    const partIds = [
+      ...(document.querySelectorAll(".playlist-card")[1]?.querySelectorAll(".part-thumb") ?? []),
+    ].map((slot) => (slot as HTMLElement).dataset["partId"])
+    expect(partIds).toHaveLength(1)
+    expect(asked(sent)).toEqual([{ kind: "GET_PART_INFO", partIds }])
+    controller.dispose()
+
+    const off = makeDeps({
+      preferences: {
+        windowMode: "window",
+        collapsedPlaylists: { p1: false, p2: false },
+        thumbnails: false,
+      },
+    })
+    const quiet = createOptionsController(off.deps)
+    quiet.start()
+    await settle()
+    expect(asked(off.sent)).toEqual([])
+    quiet.dispose()
+  })
+
   it("create, rename and delete dispatch the typed commands", async () => {
     const { deps, commands, state } = makeDeps()
     const controller = createOptionsController(deps)

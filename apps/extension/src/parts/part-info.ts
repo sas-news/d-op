@@ -1,8 +1,14 @@
 // Episode cards for playlists: thumbnail and availability from d-Anime's public
 // part-info endpoint. Unlike the player API this one needs no login and leaves
-// no viewing history. Opt-in (preferences.thumbnails): it is the only ordinary
-// feature that talks to a server from the extension's own pages.
+// no viewing history. On unless switched off (preferences.thumbnails): it is the
+// only ordinary feature that talks to a server from the extension's own pages.
+import type { LocalPreferences } from "../../../../packages/shared/src/local-model"
 import type { StorageDriver } from "../storage/driver"
+
+/** Absent means on; only an explicit "off" stops the requests. */
+export function thumbnailsEnabled(preferences: LocalPreferences): boolean {
+  return preferences.thumbnails !== false
+}
 
 export type PartInfo = {
   /** https image on d-Anime's CDN; null when the episode has none. */

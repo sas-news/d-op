@@ -13,6 +13,7 @@ import type {
   TransientPlayback,
 } from "../../../../packages/shared/src/local-model"
 import { copyItem, removeItem } from "../domain/playlist"
+import { thumbnailsEnabled } from "../parts/part-info"
 import { createModalHost } from "../player/modal"
 import { mutateTransientState, withPlayback } from "../player/transient-session"
 import { buildPlaylistItemUrl } from "../player/url-params"
@@ -334,7 +335,9 @@ export function createOptionsController(deps: OptionsDeps): OptionsController {
   function syncSwitches(preferences: LocalPreferences): void {
     for (const [id, key] of Object.entries(SWITCHES)) {
       const input = el<HTMLInputElement>(id)
-      if (input !== null) input.checked = preferences[key] === true
+      if (input !== null)
+        input.checked =
+          key === "thumbnails" ? thumbnailsEnabled(preferences) : preferences[key] === true
     }
   }
 
@@ -364,7 +367,7 @@ export function createOptionsController(deps: OptionsDeps): OptionsController {
     const state = await deps.storage.readPublic()
     syncTheme(themePreferenceOf(state.preferences))
     syncSwitches(state.preferences)
-    thumbs.setEnabled(state.preferences.thumbnails === true)
+    thumbs.setEnabled(thumbnailsEnabled(state.preferences))
     // Vault read feeds the per-card share state badge; a privileged-read
     // failure degrades to plain "共有" buttons rather than breaking render.
     const publications = await deps.storage
@@ -645,6 +648,7 @@ export function createOptionsController(deps: OptionsDeps): OptionsController {
         card.classList.toggle("collapsed", isCollapsed)
         toggleBtn.classList.toggle("expanded", !isCollapsed)
         toggleBtn.setAttribute("aria-expanded", String(!isCollapsed))
+        if (!isCollapsed) void thumbs.hydrate(card)
         void runMutation(
           deps.storage,
           (fresh) => ({
@@ -695,8 +699,11 @@ export function createOptionsController(deps: OptionsDeps): OptionsController {
         do {
           renderQueued = false
           await renderPlaylists()
-          const list = el("playlistsContainer")
-          if (list !== null) void thumbs.hydrate(list)
+          // Only what is on screen: closed playlists ask d-Anime for nothing.
+          for (const card of doc.querySelectorAll(
+            "#playlistsContainer .playlist-card:not(.collapsed)",
+          ))
+            void thumbs.hydrate(card)
           await consentSection.render(el("shareConsentBox"))
           await management.render(el("managementList"))
         } while (renderQueued && !disposed)

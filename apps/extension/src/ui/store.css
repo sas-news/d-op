@@ -260,6 +260,14 @@
   color: var(--dop-text-tertiary);
 }
 
+.d-op-bulk-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 32vh;
+  overflow-y: auto;
+}
+
 .d-op-bulk progress {
   width: 100%;
   accent-color: var(--dop-accent);

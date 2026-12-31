@@ -1465,7 +1465,7 @@ button:disabled {
   }
 }
 
-/* --- Thumbnails (opt-in) --------------------------------------------------- */
+/* --- Thumbnails --------------------------------------------------- */
 
 .part-thumb {
   position: relative;
@@ -1504,4 +1504,71 @@ button:disabled {
 .item-row:has(.part-thumb) .item-info {
   flex: 1;
   min-width: 0;
+}
+
+/* --- Narrow windows --------------------------------------------------------
+   Buttons keep their labels on one line everywhere; below 680px they move to a
+   line of their own instead of squeezing names and episode titles. */
+.playlist-actions button,
+.item-controls button,
+.item-edit-row button,
+.item-bulk-bar button {
+  white-space: nowrap;
+}
+
+.item-range-time {
+  white-space: nowrap;
+}
+
+@media (max-width: 680px) {
+  .playlist-header,
+  .item-row {
+    flex-wrap: wrap;
+    row-gap: var(--dop-space-3);
+  }
+
+  .playlist-name-input {
+    min-width: 0;
+  }
+
+  .playlist-actions,
+  .item-controls {
+    flex: 1 0 100%;
+    justify-content: flex-end;
+  }
+
+  .item-meta {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 480px) {
+  body {
+    padding: var(--dop-space-5);
+  }
+
+  section {
+    padding: var(--dop-space-5);
+  }
+
+  .playlist-header,
+  .item-row,
+  .item-row:has(.part-thumb) {
+    column-gap: var(--dop-space-4);
+    padding-left: var(--dop-space-4);
+    padding-right: var(--dop-space-4);
+  }
+
+  .part-thumb {
+    width: 72px;
+  }
+
+  /* The range fields need the width more than the picture does. */
+  .item-row:has(.item-edit-row.open) .part-thumb {
+    display: none;
+  }
+
+  .item-edit-row .item-title-input {
+    width: 100%;
+  }
 }

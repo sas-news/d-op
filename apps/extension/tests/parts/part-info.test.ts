@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { createPartInfoService, parsePartInfo } from "../../src/parts/part-info"
+import { createPartInfoService, parsePartInfo, thumbnailsEnabled } from "../../src/parts/part-info"
 import { InMemoryStorageDriver } from "../../src/storage/driver"
 
 const THUMB = "https://cs1.animestore.docomo.ne.jp/anime/2/64/61/x/26461002_1_2.png?1"
@@ -68,5 +68,14 @@ describe("part info", () => {
     expect(await service.get(["a", "b"])).toEqual({
       a: { thumbnail: THUMB, available: true, endsAt: null },
     })
+  })
+})
+
+describe("thumbnailsEnabled", () => {
+  const base = { windowMode: "window", collapsedPlaylists: {} } as const
+  it("is on by default and respects an explicit off", () => {
+    expect(thumbnailsEnabled(base)).toBe(true)
+    expect(thumbnailsEnabled({ ...base, thumbnails: true })).toBe(true)
+    expect(thumbnailsEnabled({ ...base, thumbnails: false })).toBe(false)
   })
 })

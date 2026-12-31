@@ -68,8 +68,8 @@ export const LocalPreferencesSchema = z.strictObject({
   // v2.0.2+: explicit appearance preference. Optional so states written by
   // earlier builds (and the v1 migration) stay valid; absent → "system".
   theme: z.enum(["system", "light", "dark"]).optional(),
-  // Both opt-in, absent → off: thumbnails are fetched from d-Anime, and
-  // cleanHistory edits the account's viewing history.
+  // Thumbnails are fetched from d-Anime: absent → on (2.2.1+).
+  // cleanHistory edits the account's viewing history: absent → off.
   thumbnails: z.boolean().optional(),
   cleanHistory: z.boolean().optional(),
 })

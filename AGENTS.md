@@ -26,7 +26,7 @@ The v1 legacy extension (plain JS formerly at repo root, baseline `fc9d7fd`, git
 - `src/domain/` — pure playlist/range/shuffle/navigation rules (no DOM, no storage).
 - `src/player/` — player UI, orchestrator, modal host, window manager.
 - `src/history/` — watched check (read-only) and the opt-in viewing-history cleanup.
-- `src/parts/` — opt-in episode thumbnails/availability from the public part-info endpoint.
+- `src/parts/` — episode thumbnails/availability (on unless switched off) from the public part-info endpoint.
 - `src/storage/` — canonical state repository, mutations, migrations, message handling. `dop_v2_state` is the single canonical key; `dop_v2_transient` holds playback pointers.
 - `src/share/` — Share client/handler/consent layer. `api-client.ts` (public GET), `management-client.ts` (POST/PATCH/DELETE), `import-handler.ts`, `management-handler.ts`, `consent.ts`, `import-notify.ts`.
 - `src/ui/` — options-page controllers (playlists, share dialog, consent section, detached management list).
@@ -37,7 +37,7 @@ These are product requirements, not implementation details — do not weaken the
 
 - **Ordinary use is local-only.** No telemetry, no analytics, no cookies, no accounts, no automatic sync. Nothing reaches a d-OP server during normal playlist/playback work. On d-Anime pages the extension talks only to d-Anime itself, for the episode the user acted on.
 - **The player API writes the account's viewing history.** Never call `WS010105` to prefetch or for an episode the user did not pick; bulk use needs the explicit acknowledgement in `src/ui/bulk-add.ts`. Never log or store its response (it carries playback keys).
-- **Thumbnails and history cleanup are opt-in** (`preferences.thumbnails`, `preferences.cleanHistory`), default off.
+- **History cleanup is opt-in** (`preferences.cleanHistory`), default off. Thumbnails are on unless `preferences.thumbnails` is `false`.
 - **All Share traffic is consent-gated.** `src/share/consent.ts::effectiveShareConsent` is the single gate. Undecided (no record) and declined both block. Every background Share path re-checks consent immediately before fetching.
 - **Consent is explicit and revocable.** Grant/decline/revoke only via privileged extension surfaces (options, import confirmation). Writes go through `set-share-consent` — the revision-checked single writer. Revocation blocks future traffic but never auto-deletes remote publications.
 - **Whitelisted payloads only.** Publish bodies are the `SharedPlaylist` projection; the manage secret travels only in the `Authorization` header; the import notification is exactly `{eventId}`. Never put secrets, local IDs, or page URLs in Share request bodies or paths.
