@@ -648,6 +648,7 @@ export function createOptionsController(deps: OptionsDeps): OptionsController {
         card.classList.toggle("collapsed", isCollapsed)
         toggleBtn.classList.toggle("expanded", !isCollapsed)
         toggleBtn.setAttribute("aria-expanded", String(!isCollapsed))
+        if (!isCollapsed) void thumbs.hydrate(card)
         void runMutation(
           deps.storage,
           (fresh) => ({
@@ -698,8 +699,11 @@ export function createOptionsController(deps: OptionsDeps): OptionsController {
         do {
           renderQueued = false
           await renderPlaylists()
-          const list = el("playlistsContainer")
-          if (list !== null) void thumbs.hydrate(list)
+          // Only what is on screen: closed playlists ask d-Anime for nothing.
+          for (const card of doc.querySelectorAll(
+            "#playlistsContainer .playlist-card:not(.collapsed)",
+          ))
+            void thumbs.hydrate(card)
           await consentSection.render(el("shareConsentBox"))
           await management.render(el("managementList"))
         } while (renderQueued && !disposed)
