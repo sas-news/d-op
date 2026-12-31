@@ -323,7 +323,9 @@ test("options: safe export envelope, replace-all reconcile, merge conflict, zero
       })
       .toBe(2)
 
-    // Ordinary local rename stays network-free as well.
+    // Ordinary local rename stays network-free as well. Storage commits before
+    // the page re-renders, and a re-render mid-fill would replace the input.
+    await expect(page.locator(".playlist-count").first()).toContainText("2件")
     const nameInput = page.locator(".playlist-name-input").first()
     await nameInput.fill("E2E Renamed")
     await nameInput.dispatchEvent("change")
